@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before suggesting a provider integration or automation behaviour, please
+        read the compliance boundary in
+        [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md). Requests for browser
+        automation, rate-limit evasion, or detection avoidance will be closed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that is currently difficult?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Compliance
+      options:
+        - label: This request only involves accounts the operator owns or is authorized to operate, via official provider APIs.
+          required: true

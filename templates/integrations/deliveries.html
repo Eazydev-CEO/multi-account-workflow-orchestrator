@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Webhook deliveries{% endblock %}
+{% block page_title %}Webhook delivery log{% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    <form class="d-flex gap-2 align-items-center" method="get">
+      <select name="status" class="form-select form-select-sm" aria-label="Filter deliveries">
+        <option value="">All statuses</option>
+        <option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="delivering" {% if status == 'delivering' %}selected{% endif %}>Delivering</option>
+        <option value="delivered" {% if status == 'delivered' %}selected{% endif %}>Delivered</option>
+        <option value="retrying" {% if status == 'retrying' %}selected{% endif %}>Retrying</option>
+        <option value="exhausted" {% if status == 'exhausted' %}selected{% endif %}>Exhausted</option>
+      </select>
+      <button class="btn btn-outline-light btn-sm" type="submit">Filter</button>
+    </form>
+    <a class="btn btn-ghost btn-sm ms-auto" href="{% url 'integrations:settings' %}">← API &amp; Webhooks</a>
+  </div>
+  <div class="card-body p-0">
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Event</th><th>Endpoint</th><th>Status</th><th>Attempts</th><th>Response</th><th>Next retry</th><th>Created</th></tr></thead>
+        <tbody>
+          {% for d in page.object_list %}
+          <tr>
+            <td class="mono" style="font-size:.8rem;">{{ d.event }}</td>
+            <td class="text-muted" style="font-size:.8rem;">{{ d.endpoint.name }}</td>
+            <td><span class="chip chip-{{ d.status }}">{{ d.get_status_display }}</span></td>
+            <td>{{ d.attempts }}</td>
+            <td class="text-muted" style="font-size:.75rem;">
+              {% if d.response_status %}HTTP {{ d.response_status }}{% endif %}
+              {{ d.response_snippet|truncatechars:40 }}
+            </td>
+            <td class="text-muted" style="font-size:.78rem;">{{ d.next_attempt_at|default:"—" }}</td>
+            <td class="text-muted" style="font-size:.78rem;">{{ d.created_at|date:"M d H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="⚡" title="No deliveries match" %}
+    {% endif %}
+  </div>
+</div>
+{% with querystring="status="|add:status|add:"&" %}{% include "partials/pagination.html" %}{% endwith %}
+{% endblock %}

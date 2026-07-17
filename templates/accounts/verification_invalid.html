@@ -1,0 +1,10 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Link invalid{% endblock %}
+{% block card %}
+<div class="text-center">
+  <div style="font-size:2.2rem;">⛔</div>
+  <h5 class="mt-2">Verification link invalid</h5>
+  <p class="text-muted">The link is broken or has expired. Request a fresh one below.</p>
+  <a class="btn btn-primary btn-sm" href="{% url 'accounts:resend_verification' %}">Resend verification email</a>
+</div>
+{% endblock %}

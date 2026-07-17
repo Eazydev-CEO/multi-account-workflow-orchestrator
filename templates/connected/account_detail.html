@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block page_title %}Account · {{ account.name }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-xl-5">
+    <div class="glass-card">
+      <div class="card-header">
+        {{ account.name }}
+        <span class="ms-auto d-flex gap-2">
+          <span class="chip chip-{{ account.status }}">{{ account.get_status_display }}</span>
+          <span class="chip chip-{{ account.health }}">{{ account.get_health_display }}</span>
+        </span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0" style="font-size:.9rem;">
+          <dt class="col-5 text-muted">Provider</dt><dd class="col-7 mono">{{ account.provider }}</dd>
+          <dt class="col-5 text-muted">Identifier</dt><dd class="col-7 mono">{{ account.external_id }}</dd>
+          <dt class="col-5 text-muted">Credential</dt>
+          <dd class="col-7 mono">{{ account.credential_hint|default:"— none stored —" }}</dd>
+          <dt class="col-5 text-muted">Capabilities</dt>
+          <dd class="col-7">{% for c in account.capabilities %}<span class="chip me-1 mb-1">{{ c }}</span>{% empty %}—{% endfor %}</dd>
+          <dt class="col-5 text-muted">Tags</dt>
+          <dd class="col-7">{% for t in account.tags %}<span class="chip me-1 mb-1">{{ t }}</span>{% empty %}—{% endfor %}</dd>
+          <dt class="col-5 text-muted">Last successful sync</dt>
+          <dd class="col-7">{% if account.last_synced_at %}{{ account.last_synced_at }}{% else %}—{% endif %}</dd>
+          <dt class="col-5 text-muted">Last failure</dt>
+          <dd class="col-7">
+            {% if account.last_failure_at %}{{ account.last_failure_at }}<br><span class="text-danger" style="font-size:.8rem;">{{ account.last_error }}</span>{% else %}—{% endif %}
+          </dd>
+          <dt class="col-5 text-muted">Notes</dt><dd class="col-7">{{ account.notes|default:"—"|linebreaksbr }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {% if "manage_accounts" in org_perms %}
+    <div class="glass-card mt-3">
+      <div class="card-header">Actions</div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-light btn-sm" href="{% url 'connected:edit' account.pk %}">✎ Edit</a>
+        <form method="post" action="{% url 'connected:check' account.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">⟲ Test connection</button>
+        </form>
+        {% if account.status == 'active' %}
+        <form method="post" action="{% url 'connected:set_status' account.pk %}">{% csrf_token %}
+          <input type="hidden" name="status" value="paused">
+          <button class="btn btn-outline-light btn-sm" type="submit">⏸ Pause</button>
+        </form>
+        {% elif account.status == 'paused' %}
+        <form method="post" action="{% url 'connected:set_status' account.pk %}">{% csrf_token %}
+          <input type="hidden" name="status" value="active">
+          <button class="btn btn-outline-light btn-sm" type="submit">▶ Activate</button>
+        </form>
+        {% endif %}
+        {% if account.status == 'disconnected' or account.status == 'needs_attention' %}
+        <button class="btn btn-outline-light btn-sm" data-bs-toggle="collapse" data-bs-target="#reconnectBox">⚡ Reconnect…</button>
+        {% endif %}
+        {% if account.status != 'archived' %}
+        <form method="post" action="{% url 'connected:set_status' account.pk %}" data-confirm="Archive '{{ account.name }}'? It will be excluded from all targeting.">{% csrf_token %}
+          <input type="hidden" name="status" value="archived">
+          <button class="btn btn-outline-light btn-sm" type="submit">🗄 Archive</button>
+        </form>
+        {% endif %}
+        {% if account.status != 'disconnected' %}
+        <form method="post" action="{% url 'connected:disconnect' account.pk %}" data-confirm="Disconnect '{{ account.name }}'? Local credentials are deleted and provider access is revoked where supported.">{% csrf_token %}
+          <button class="btn btn-outline-danger btn-sm" type="submit">⏏ Disconnect</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="collapse" id="reconnectBox">
+        <div class="card-body pt-0">
+          <form method="post" action="{% url 'connected:reconnect' account.pk %}" class="d-flex gap-2">
+            {% csrf_token %}
+            <input type="password" name="api_token" class="form-control form-control-sm" placeholder="New API token (optional — blank revalidates current)">
+            <button class="btn btn-primary btn-sm" type="submit">Reconnect</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-7">
+    <div class="glass-card">
+      <div class="card-header">Recent jobs on this account</div>
+      <div class="card-body p-0">
+        {% if jobs %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Run</th><th>Workflow</th><th>Status</th><th>Started</th><th>Error</th></tr></thead>
+            <tbody>
+              {% for job in jobs %}
+              <tr>
+                <td><a href="{% url 'runs:job_detail' job.run_id job.pk %}">#{{ job.run_id }}/{{ job.pk }}</a></td>
+                <td>{{ job.run.template.name|truncatechars:26 }}</td>
+                <td><span class="chip chip-{{ job.status }}">{{ job.get_status_display }}</span></td>
+                <td class="text-muted">{% if job.started_at %}{{ job.started_at|timesince }} ago{% else %}—{% endif %}</td>
+                <td class="text-danger" style="font-size:.78rem;">{{ job.error|truncatechars:40 }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="⟳" title="No jobs yet" hint="Runs targeting this account will appear here." %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

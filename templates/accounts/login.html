@@ -1,0 +1,22 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block card %}
+<h5 class="mb-3">Sign in</h5>
+<form method="post" novalidate data-loading>
+  {% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label" for="id_email">Email</label>
+    <input type="email" name="email" id="id_email" class="form-control" required autofocus
+           value="{{ form.email.value|default:'' }}" autocomplete="email">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="id_password">Password</label>
+    <input type="password" name="password" id="id_password" class="form-control" required autocomplete="current-password">
+  </div>
+  <button class="btn btn-primary w-100" type="submit">Sign in</button>
+</form>
+<div class="d-flex justify-content-between mt-3" style="font-size:.85rem;">
+  <a href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+  <a href="{% url 'accounts:register' %}">Create account</a>
+</div>
+{% endblock %}

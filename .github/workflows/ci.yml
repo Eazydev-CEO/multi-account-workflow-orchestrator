@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  lint:
+    name: Lint and static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: ruff (lint)
+        run: ruff check --output-format=github .
+      - name: Django system checks
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+        run: python manage.py check
+      - name: Production settings reject example secrets
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: replace-with-a-secure-secret
+          FIELD_ENCRYPTION_KEY: ZXhhbXBsZS1rZXktZG8tbm90LXVzZS1pbi1wcm9kISE=
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: |
+          if python manage.py check 2>/dev/null; then
+            echo "::error::Production settings accepted a published example secret"
+            exit 1
+          fi
+          echo "Production settings correctly refused the example secrets."
+
+  migrations:
+    name: Migration consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: No missing migrations
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+        run: python manage.py makemigrations --check --dry-run
+
+  test:
+    name: Tests (PostgreSQL + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: orchestrator_test
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      # Placeholder test credentials only — CI never needs production secrets.
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/orchestrator_test
+      TEST_REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Apply migrations
+        run: python manage.py migrate --noinput
+      - name: Run test suite
+        run: pytest -q
+      - name: Load test (reduced scale)
+        run: python manage.py load_test --accounts 50 --jobs 200 --concurrency 40
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  docker:
+    name: Docker build and boot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          echo "docker-compose.yml is valid."
+      - name: Build application image
+        run: docker compose build web
+      - name: Boot the stack and check it serves
+        run: |
+          docker compose up -d db redis web
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8100/auth/login/ || true)
+            if [ "$code" = "200" ]; then echo "web is serving"; exit 0; fi
+            sleep 3
+          done
+          echo "::error::web did not become healthy"
+          docker compose logs web
+          exit 1
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{% if group %}Edit group{% else %}New group{% endif %}{% endblock %}
+{% block page_title %}{% if group %}Edit group · {{ group.name }}{% else %}New account group{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-9">
+    <form method="post" data-loading>
+      {% csrf_token %}
+      <div class="glass-card">
+        <div class="card-header">Group definition</div>
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>{% endif %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Name</label>
+              <input type="text" name="name" class="form-control {% if form.name.errors %}is-invalid{% endif %}" value="{{ form.name.value|default:'' }}" required maxlength="120" placeholder="Lagos Clients">
+              {% for e in form.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Description</label>
+              <input type="text" name="description" class="form-control" value="{{ form.description.value|default:'' }}">
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="id_is_dynamic" name="is_dynamic" {% if form.is_dynamic.value %}checked{% endif %}>
+                <label class="form-check-label" for="id_is_dynamic">Dynamic group (membership resolves from filters at run time)</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card mt-3" id="filterCard">
+        <div class="card-header">Dynamic filters <span class="text-muted ms-2" style="font-size:.78rem;">applied only when dynamic</span></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">Provider</label>
+              <input type="text" name="filter_provider" class="form-control" value="{{ form.filter_provider.value|default:'' }}" placeholder="demo">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Status</label>
+              {% for choice in form.filter_status %}
+              <div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
+              {% endfor %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Health</label>
+              {% for choice in form.filter_health %}
+              <div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
+              {% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Tags (all must match)</label>
+              <input type="text" name="filter_tags" class="form-control" value="{{ form.filter_tags.value|default:'' }}" placeholder="premium, lagos">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Required capability</label>
+              <input type="text" name="filter_capability" class="form-control" value="{{ form.filter_capability.value|default:'' }}" placeholder="send_message">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card mt-3" id="staticCard">
+        <div class="card-header">
+          Static members <span class="text-muted ms-2" style="font-size:.78rem;">used when NOT dynamic</span>
+          <label class="ms-auto d-flex align-items-center gap-2" style="font-size:.8rem;">
+            <input type="checkbox" class="form-check-input" data-check-all=".member-box"> select all
+          </label>
+        </div>
+        <div class="card-body" style="max-height:340px; overflow-y:auto;">
+          {% for account in org_accounts %}
+          <div class="form-check">
+            <input class="form-check-input member-box" type="checkbox" name="member_ids" value="{{ account.pk }}"
+                   id="member_{{ account.pk }}" {% if account.pk in selected_ids %}checked{% endif %}>
+            <label class="form-check-label d-flex gap-2 align-items-center" for="member_{{ account.pk }}">
+              {{ account.name }}
+              <span class="text-muted mono" style="font-size:.75rem;">{{ account.provider }} · {{ account.external_id|truncatechars:18 }}</span>
+              <span class="chip chip-{{ account.status }}" style="font-size:.65rem;">{{ account.get_status_display }}</span>
+            </label>
+          </div>
+          {% empty %}
+          <div class="text-muted">No accounts connected yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" type="submit">Save group</button>
+        <a class="btn btn-outline-light" href="{% url 'connected:groups' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

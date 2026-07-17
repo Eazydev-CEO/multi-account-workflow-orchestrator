@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Your profile{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="glass-card">
+      <div class="card-header">Profile</div>
+      <div class="card-body">
+        <form method="post" data-loading>
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" value="{{ request.user.email }}" disabled>
+            <div class="form-text">
+              {% if request.user.email_verified %}✅ Verified{% else %}⚠️ Not verified{% endif %}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="id_display_name">Display name</label>
+            <input type="text" name="display_name" id="id_display_name" class="form-control"
+                   value="{{ form.display_name.value|default:'' }}" maxlength="120">
+          </div>
+          <button class="btn btn-primary" type="submit">Save</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="glass-card">
+      <div class="card-header">Your organizations</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>Organization</th><th>Role</th></tr></thead>
+            <tbody>
+              {% for m in org_memberships %}
+              <tr><td>{{ m.organization.name }}</td><td><span class="chip">{{ m.get_role_display }}</span></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

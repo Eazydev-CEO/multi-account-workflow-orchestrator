@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="row g-3">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card">
+      <div class="label">Connected accounts</div>
+      <div class="value">{{ stats.total_accounts }}</div>
+      <div class="hint">{{ stats.active_accounts }} active</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card {% if stats.attention_accounts %}accent{% endif %}">
+      <div class="label">Needs attention</div>
+      <div class="value {% if stats.attention_accounts %}text-warning{% endif %}">{{ stats.attention_accounts }}</div>
+      <div class="hint"><a href="{% url 'connected:list' %}?status=needs_attention">Review</a></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card">
+      <div class="label">Running now</div>
+      <div class="value">{{ stats.running_now }}</div>
+      <div class="hint"><a href="{% url 'runs:list' %}?status=running">View runs</a></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card">
+      <div class="label">Completed today</div>
+      <div class="value text-success">{{ stats.completed_today }}</div>
+      <div class="hint">runs</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card">
+      <div class="label">Failed today</div>
+      <div class="value {% if stats.failed_today %}text-danger{% endif %}">{{ stats.failed_today }}</div>
+      <div class="hint"><a href="{% url 'runs:list' %}?status=failed">Inspect</a></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card stat-card">
+      <div class="label">Queue depth</div>
+      <div class="value">{{ stats.queue_depth }}</div>
+      <div class="hint">{{ stats.workers_online }} worker{{ stats.workers_online|pluralize }} online</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-xl-8">
+    <div class="glass-card h-100">
+      <div class="card-header">
+        Workflow success rate — last 14 days
+        <span class="ms-auto d-flex gap-2">
+          {% if stats.pending_approvals %}
+          <a class="chip chip-pending" href="{% url 'approvals:list' %}">{{ stats.pending_approvals }} pending approval{{ stats.pending_approvals|pluralize }}</a>
+          {% endif %}
+          <a class="btn btn-primary btn-sm" href="{% url 'runs:start' %}">▶ Start a run</a>
+        </span>
+      </div>
+      <div class="card-body">
+        <div style="height:280px;"><canvas id="runsChart" aria-label="Run outcomes per day"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="glass-card h-100">
+      <div class="card-header">Account health</div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <div style="height:250px; width:250px;"><canvas id="healthChart" aria-label="Account health distribution"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-xl-4">
+    <div class="glass-card h-100">
+      <div class="card-header">Platform health</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between py-1">
+          <span><span class="health-dot {% if db_ok %}ok{% else %}bad{% endif %}"></span>Database</span>
+          <span class="chip {% if db_ok %}chip-healthy{% else %}chip-failing{% endif %}">{% if db_ok %}OK{% else %}Down{% endif %}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+          <span><span class="health-dot {% if redis_ok %}ok{% else %}bad{% endif %}"></span>Redis</span>
+          <span class="chip {% if redis_ok %}chip-healthy{% else %}chip-failing{% endif %}">{% if redis_ok %}OK{% else %}Down{% endif %}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+          <span><span class="health-dot {% if stats.workers_online %}ok{% else %}warn{% endif %}"></span>Workers</span>
+          <span class="chip {% if stats.workers_online %}chip-healthy{% else %}chip-degraded{% endif %}">{{ stats.workers_online }} online</span>
+        </div>
+        <hr style="border-color:var(--mao-border);">
+        <div class="mao-nav-section ps-0">Providers</div>
+        {% for p in providers %}
+        <div class="d-flex justify-content-between py-1">
+          <span>{{ p.provider }}</span>
+          <span class="chip chip-{{ p.status }}">{{ p.status }} · {{ p.total_ok }} ok / {{ p.total_failed }} failed</span>
+        </div>
+        {% empty %}
+        <div class="text-muted">No providers registered.</div>
+        {% endfor %}
+        <a class="btn btn-ghost btn-sm mt-2" href="{% url 'ui:system_health' %}">Full system health →</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="glass-card h-100">
+      <div class="card-header">Recent runs <a class="ms-auto btn btn-ghost btn-sm" href="{% url 'runs:list' %}">All →</a></div>
+      <div class="card-body p-0">
+        {% if recent_runs %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <tbody>
+              {% for run in recent_runs %}
+              <tr>
+                <td>
+                  <a href="{% url 'runs:detail' run.pk %}">#{{ run.pk }} {{ run.template.name|truncatechars:22 }}</a>
+                  <div class="text-muted" style="font-size:.75rem;">{{ run.created_at|timesince }} ago · {{ run.total_jobs }} job{{ run.total_jobs|pluralize }}</div>
+                </td>
+                <td class="text-end"><span class="chip chip-{{ run.status }}">{{ run.get_status_display }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="⟳" title="No runs yet" hint="Publish a workflow and start your first run." cta_url="/runs/start/" cta_label="Start a run" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="glass-card h-100">
+      <div class="card-header">Recent activity <a class="ms-auto btn btn-ghost btn-sm" href="{% url 'audits:activity' %}">All →</a></div>
+      <div class="card-body p-0">
+        {% if activity %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <tbody>
+              {% for entry in activity %}
+              <tr>
+                <td>
+                  <span class="mono">{{ entry.action }}</span>
+                  <div class="text-muted" style="font-size:.75rem;">
+                    {{ entry.actor_label|default:"system" }} · {{ entry.created_at|timesince }} ago
+                  </div>
+                </td>
+                <td class="text-end text-muted" style="font-size:.78rem;">{{ entry.target_label|truncatechars:24 }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="☰" title="No activity yet" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ request.csp_nonce }}">
+  window.MAO_CHARTS_URL = "{% url 'ui:dashboard_charts' %}";
+</script>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  "use strict";
+  var runsChart = null;
+  var healthChart = null;
+  var payload = null;
+
+  /* Charts read their colours from the live CSS tokens, so a theme toggle
+     repaints them without refetching data. */
+  function render() {
+    if (!payload) { return; }
+    var c = window.maoThemeColors();
+
+    if (runsChart) { runsChart.destroy(); }
+    runsChart = new Chart(document.getElementById("runsChart"), {
+      type: "bar",
+      data: {
+        labels: payload.runs.labels,
+        datasets: [
+          {label: "Completed", data: payload.runs.completed, backgroundColor: c.series1, borderRadius: 6, stack: "runs"},
+          {label: "Failed", data: payload.runs.failed, backgroundColor: c.series2, borderRadius: 6, stack: "runs"}
+        ]
+      },
+      options: {
+        maintainAspectRatio: false,
+        responsive: true,
+        animation: {duration: 260},
+        plugins: {
+          legend: {labels: {color: c.tick, usePointStyle: true, boxWidth: 8}},
+          tooltip: {
+            backgroundColor: c.theme === "dark" ? "rgba(21,27,40,0.96)" : "rgba(255,255,255,0.98)",
+            titleColor: c.tick, bodyColor: c.tick, borderColor: c.grid, borderWidth: 1,
+            padding: 10, displayColors: true
+          }
+        },
+        scales: {
+          x: {stacked: true, grid: {color: c.grid}, ticks: {color: c.tick}, border: {color: c.grid}},
+          y: {stacked: true, grid: {color: c.grid}, ticks: {color: c.tick, precision: 0}, border: {color: c.grid}}
+        }
+      }
+    });
+
+    if (healthChart) { healthChart.destroy(); }
+    healthChart = new Chart(document.getElementById("healthChart"), {
+      type: "doughnut",
+      data: {
+        labels: payload.account_health.labels,
+        datasets: [{
+          data: payload.account_health.values,
+          backgroundColor: [c.success, c.warning, c.danger, c.unknown],
+          borderColor: c.donutBorder,
+          borderWidth: 3
+        }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        animation: {duration: 260},
+        plugins: {
+          legend: {position: "bottom", labels: {color: c.tick, boxWidth: 12, usePointStyle: true}},
+          tooltip: {
+            backgroundColor: c.theme === "dark" ? "rgba(21,27,40,0.96)" : "rgba(255,255,255,0.98)",
+            titleColor: c.tick, bodyColor: c.tick, borderColor: c.grid, borderWidth: 1, padding: 10
+          }
+        },
+        cutout: "62%"
+      }
+    });
+  }
+
+  fetch(window.MAO_CHARTS_URL, {credentials: "same-origin"})
+    .then(function (response) { return response.json(); })
+    .then(function (data) { payload = data; render(); })
+    .catch(function () {
+      document.querySelectorAll("[data-chart-fallback]").forEach(function (el) {
+        el.textContent = "Chart data is unavailable right now.";
+      });
+    });
+
+  window.addEventListener("mao:themechange", render);
+})();
+</script>
+{% endblock %}

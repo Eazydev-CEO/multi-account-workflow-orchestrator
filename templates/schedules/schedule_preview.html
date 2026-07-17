@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Schedule preview{% endblock %}
+{% block page_title %}Schedule preview · {{ schedule.name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-7">
+    {% if just_saved %}
+    <div class="alert alert-success">Schedule saved{% if schedule.enabled %} and active{% endif %}. Review the upcoming fire times below.</div>
+    {% endif %}
+    <div class="glass-card">
+      <div class="card-header">
+        Upcoming occurrences
+        <span class="chip {% if schedule.enabled %}chip-active{% else %}chip-paused{% endif %} ms-auto">
+          {% if schedule.enabled %}Enabled{% else %}Disabled{% endif %}
+        </span>
+      </div>
+      <div class="card-body">
+        <dl class="row" style="font-size:.88rem;">
+          <dt class="col-5 text-muted">Workflow</dt><dd class="col-7">{{ schedule.template.name }}</dd>
+          <dt class="col-5 text-muted">Cadence</dt>
+          <dd class="col-7">
+            {% if schedule.kind == 'once' %}Once at {{ schedule.run_at }}
+            {% elif schedule.kind == 'interval' %}Every {{ schedule.every_seconds }} seconds
+            {% else %}<span class="mono">{{ schedule.cron_expr }}</span> in {{ schedule.timezone_name }}{% endif %}
+          </dd>
+          <dt class="col-5 text-muted">Targets</dt>
+          <dd class="col-7">
+            {% if schedule.target_group %}Group “{{ schedule.target_group.name }}” ({{ schedule.target_group.resolve_accounts.count }} accounts now)
+            {% else %}{{ schedule.target_accounts.count }} explicit account(s){% endif %}
+          </dd>
+          <dt class="col-5 text-muted">Load Distribution Window</dt>
+          <dd class="col-7">{% if schedule.effective_jitter_seconds %}{{ schedule.effective_jitter_seconds }}s — jobs ramp across this window after each fire time{% else %}Off{% endif %}</dd>
+        </dl>
+        {% if preview %}
+        <ol class="mb-0" style="font-size:.92rem;">
+          {% for occurrence in preview %}
+          <li class="py-1">{{ occurrence|date:"D, M d Y · H:i:s" }} UTC
+            {% if schedule.effective_jitter_seconds %}
+            <span class="text-muted" style="font-size:.78rem;">→ jobs start until {{ occurrence|date:"H:i:s" }}+{{ schedule.effective_jitter_seconds }}s</span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <div class="alert alert-warning py-2 mb-0">No future occurrences — the schedule may be in the past or disabled.</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <a class="btn btn-primary" href="{% url 'schedules:calendar' %}">Done</a>
+      {% if "manage_schedules" in org_perms %}
+      <a class="btn btn-outline-light" href="{% url 'schedules:edit' schedule.pk %}">Edit schedule</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

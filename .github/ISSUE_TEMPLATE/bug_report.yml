@@ -1,0 +1,74 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not include real credentials, tokens,
+        customer data, or account identifiers — redact anything sensitive.
+        For security vulnerabilities, use a
+        [private security advisory](../../security/advisories/new) instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you observe, and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `docker compose up --build`
+        2. Seed demo data with `manage.py seed_demo`
+        3. Go to …
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Interface / themes
+        - Workflows and the builder
+        - Runs and the execution engine
+        - Scheduling
+        - Approvals
+        - Accounts and providers
+        - REST API or webhooks
+        - Deployment / Docker
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v1.0.0, or the commit SHA
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        How it runs: Docker Compose / local
+        Settings module: config.settings.demo
+        OS and Python version:
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Redact secrets. This is rendered as a code block automatically.
+      render: shell

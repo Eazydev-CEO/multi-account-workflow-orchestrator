@@ -1,0 +1,46 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Sign in{% endblock %} · Multi-Account Workflow Orchestrator</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+</head>
+<body class="mao-body">
+<div class="auth-wrap">
+  <div class="w-100" style="max-width:440px;">
+    <div class="d-flex justify-content-end mb-2">
+      <button type="button" class="theme-toggle" data-theme-toggle title="Toggle dark and light theme">
+        <span class="theme-icon icon-dark" aria-hidden="true">🌙</span>
+        <span class="theme-icon icon-light" aria-hidden="true">☀️</span>
+        <span>Theme</span>
+      </button>
+    </div>
+    <div class="text-center mb-4">
+      <div class="mao-brand justify-content-center border-0">
+        <div class="logo" aria-hidden="true">MO</div>
+        <div class="text-start">
+          <div class="name">Multi-Account Workflow Orchestrator</div>
+          <div class="sub">Secure workflow control</div>
+        </div>
+      </div>
+    </div>
+    <div class="glass-card auth-card">
+      {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2">{{ message }}</div>
+      {% endfor %}
+      {% block card %}{% endblock %}
+    </div>
+    <p class="text-center text-muted mt-3" style="font-size:.8rem;">
+      Approved workflows for accounts you own — nothing else.
+    </p>
+  </div>
+</div>
+<script src="{% static 'vendor/jquery.min.js' %}"></script>
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+</body>
+</html>

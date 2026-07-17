@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Job #{{ job.pk }}{% endblock %}
+{% block page_title %}Job #{{ job.pk }} · {{ job.account.name }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-xl-4">
+    <div class="glass-card">
+      <div class="card-header">
+        Job #{{ job.pk }}
+        <span class="chip chip-{{ job.status }} ms-auto">{{ job.get_status_display }}</span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0" style="font-size:.88rem;">
+          <dt class="col-6 text-muted">Run</dt>
+          <dd class="col-6"><a href="{% url 'runs:detail' run.pk %}">#{{ run.pk }} {{ run.template.name|truncatechars:20 }}</a></dd>
+          <dt class="col-6 text-muted">Account</dt>
+          <dd class="col-6"><a href="{% url 'connected:detail' job.account.pk %}">{{ job.account.name }}</a></dd>
+          <dt class="col-6 text-muted">Current step index</dt><dd class="col-6">{{ job.current_step_index }}</dd>
+          <dt class="col-6 text-muted">Delivery attempts</dt><dd class="col-6">{{ job.attempt }}</dd>
+          <dt class="col-6 text-muted">Step retries</dt><dd class="col-6">{{ job.step_retries }}</dd>
+          <dt class="col-6 text-muted">Start delay (LDW)</dt><dd class="col-6">{{ job.jitter_delay_seconds }}s</dd>
+          <dt class="col-6 text-muted">Started</dt><dd class="col-6">{{ job.started_at|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Finished</dt><dd class="col-6">{{ job.finished_at|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Last heartbeat</dt><dd class="col-6">{{ job.heartbeat_at|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Idempotency key</dt><dd class="col-6 mono" style="font-size:.7rem;">{{ job.idempotency_key }}</dd>
+        </dl>
+        {% if job.error %}<div class="alert alert-danger py-2 mt-3 mb-0" style="font-size:.83rem;">{{ job.error }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="glass-card mt-3">
+      <div class="card-header">Job context <span class="text-muted ms-2" style="font-size:.72rem;">(redacted)</span></div>
+      <div class="card-body">
+        <pre class="code-block mb-0">{{ context_pretty }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-8">
+    <div class="glass-card">
+      <div class="card-header">Step executions</div>
+      <div class="card-body p-0">
+        {% if steps %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>#</th><th>Step</th><th>Type</th><th>Status</th><th>Attempts</th><th>Duration</th><th>Detail</th></tr></thead>
+            <tbody>
+              {% for s in steps %}
+              <tr>
+                <td class="text-muted">{{ s.step_index }}</td>
+                <td>{{ s.name|default:s.step_id }}</td>
+                <td class="mono">{{ s.step_type }}</td>
+                <td><span class="chip chip-{{ s.status }}">{{ s.get_status_display }}</span></td>
+                <td class="text-muted">{{ s.attempts }}</td>
+                <td class="text-muted">{{ s.duration_ms }}ms</td>
+                <td style="font-size:.78rem;">
+                  {% if s.error %}<span class="text-danger">{{ s.error|truncatechars:60 }}</span>
+                  {% elif s.output %}<span class="mono text-muted">{{ s.output|truncatechars:60 }}</span>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="▤" title="No steps executed yet" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

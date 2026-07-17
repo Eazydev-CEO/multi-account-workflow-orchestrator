@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Run #{{ run.pk }}{% endblock %}
+{% block page_title %}Run #{{ run.pk }} · {{ run.template.name }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-xl-4">
+    <div class="glass-card">
+      <div class="card-header">
+        Run #{{ run.pk }}
+        <span class="chip chip-{{ run.status }} ms-auto">{{ run.get_status_display }}</span>
+      </div>
+      <div class="card-body">
+        <div class="progress mb-2" role="progressbar" aria-valuenow="{{ run.progress_percent }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" style="width:{{ run.progress_percent }}%;"></div>
+        </div>
+        <div class="text-muted mb-3" style="font-size:.82rem;">
+          {{ run.completed_jobs }} completed · {{ run.failed_jobs }} failed · {{ run.cancelled_jobs }} cancelled · {{ run.total_jobs }} total
+        </div>
+        <dl class="row mb-0" style="font-size:.88rem;">
+          <dt class="col-6 text-muted">Workflow</dt>
+          <dd class="col-6"><a href="{% url 'workflows:detail' run.template.pk %}">{{ run.template.name }}</a> v{{ run.version.number }}</dd>
+          <dt class="col-6 text-muted">Trigger</dt><dd class="col-6">{{ run.trigger }}</dd>
+          <dt class="col-6 text-muted">Initiated by</dt><dd class="col-6">{{ run.initiated_by|default:"system" }}</dd>
+          <dt class="col-6 text-muted">Egress profile</dt>
+          <dd class="col-6">{% if run.egress_profile %}{{ run.egress_profile.name }}{% else %}<span class="text-muted">Direct (none assigned)</span>{% endif %}</dd>
+          <dt class="col-6 text-muted">Load Distribution Window</dt>
+          <dd class="col-6">{% if run.jitter_seconds %}{{ run.jitter_seconds }}s{% else %}Off{% endif %}</dd>
+          <dt class="col-6 text-muted">Scheduled for</dt><dd class="col-6">{{ run.scheduled_for|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Started</dt><dd class="col-6">{{ run.started_at|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Finished</dt><dd class="col-6">{{ run.finished_at|default:"—" }}</dd>
+          <dt class="col-6 text-muted">Idempotency key</dt><dd class="col-6 mono" style="font-size:.72rem;">{{ run.idempotency_key }}</dd>
+        </dl>
+        {% if run.error %}<div class="alert alert-danger py-2 mt-3 mb-0" style="font-size:.83rem;">{{ run.error }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if "control_runs" in org_perms %}
+    <div class="glass-card mt-3">
+      <div class="card-header">Actions</div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        {% if run.status == 'running' or run.status == 'queued' or run.status == 'retrying' or run.status == 'scheduled' %}
+        <form method="post" action="{% url 'runs:pause' run.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">⏸ Pause</button>
+        </form>
+        {% endif %}
+        {% if run.status == 'paused' %}
+        <form method="post" action="{% url 'runs:resume' run.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">▶ Resume</button>
+        </form>
+        {% endif %}
+        {% if not run.is_terminal %}
+        <form method="post" action="{% url 'runs:cancel' run.pk %}" data-confirm="Cancel run #{{ run.pk }}? Jobs stop after their current step. This cannot be undone.">
+          {% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit">⏹ Cancel</button>
+        </form>
+        {% endif %}
+        {% if run.failed_jobs and run.is_terminal %}
+        <form method="post" action="{% url 'runs:retry' run.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">↻ Retry failed jobs</button>
+        </form>
+        {% endif %}
+        {% if "run_workflows" in org_perms %}
+        <form method="post" action="{% url 'runs:clone' run.pk %}" data-confirm="Clone this run and start it now against the same accounts?">
+          {% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">⧉ Clone run</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if approvals %}
+    <div class="glass-card mt-3">
+      <div class="card-header">Approvals on this run</div>
+      <div class="card-body p-0">
+        <div class="table-responsive"><table class="table align-middle"><tbody>
+          {% for a in approvals %}
+          <tr>
+            <td>
+              <span class="chip chip-{{ a.status }}">{{ a.get_status_display }}</span>
+              <div class="text-muted mt-1" style="font-size:.75rem;">{{ a.message|truncatechars:60 }}</div>
+            </td>
+            <td class="text-end text-muted" style="font-size:.78rem;">
+              {% if a.decided_by %}{{ a.decided_by.short_name }}<br>{{ a.decided_at|timesince }} ago{% else %}pending{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody></table></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-8">
+    <div class="glass-card">
+      <div class="card-header">
+        Jobs
+        <form class="ms-auto d-flex gap-2" method="get">
+          <select name="job_status" class="form-select form-select-sm" style="max-width:190px;" aria-label="Filter jobs">
+            <option value="">All job statuses</option>
+            {% for value, label in job_statuses %}<option value="{{ value }}" {% if job_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-outline-light btn-sm" type="submit">Filter</button>
+        </form>
+      </div>
+      <div class="card-body p-0">
+        {% if jobs_page.object_list %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Job</th><th>Account</th><th>Status</th><th>Step</th><th>Attempts</th><th>Error</th></tr></thead>
+            <tbody>
+              {% for job in jobs_page.object_list %}
+              <tr>
+                <td><a href="{% url 'runs:job_detail' run.pk job.pk %}">#{{ job.pk }}</a></td>
+                <td>{{ job.account.name|truncatechars:26 }}</td>
+                <td><span class="chip chip-{{ job.status }}">{{ job.get_status_display }}</span></td>
+                <td class="text-muted">{{ job.current_step_index }}</td>
+                <td class="text-muted">{{ job.attempt }} / retries {{ job.step_retries }}</td>
+                <td class="text-danger" style="font-size:.78rem;">{{ job.error|truncatechars:45 }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="◌" title="No jobs" %}
+        {% endif %}
+      </div>
+    </div>
+    {% with page=jobs_page querystring="job_status="|add:job_status|add:"&" %}{% include "partials/pagination.html" %}{% endwith %}
+  </div>
+</div>
+{% endblock %}

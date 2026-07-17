@@ -1,0 +1,6 @@
+<div class="empty-state">
+  <div class="glyph">{{ glyph|default:"◌" }}</div>
+  <div class="title">{{ title|default:"Nothing here yet" }}</div>
+  <div>{{ hint|default:"" }}</div>
+  {% if cta_url %}<a class="btn btn-primary btn-sm mt-3" href="{{ cta_url }}">{{ cta_label }}</a>{% endif %}
+</div>

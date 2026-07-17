@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block page_title %}Connected Accounts{% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    <form class="d-flex flex-wrap gap-2 align-items-center w-100" method="get">
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search name, ID, notes…" aria-label="Search accounts">
+      <select name="status" class="form-select form-select-sm" style="max-width:170px;" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="provider" class="form-select form-select-sm" style="max-width:150px;" aria-label="Filter by provider">
+        <option value="">All providers</option>
+        {% for p in providers %}<option value="{{ p }}" {% if provider == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+      <select name="sort" class="form-select form-select-sm" style="max-width:150px;" aria-label="Sort">
+        <option value="name" {% if sort == 'name' %}selected{% endif %}>Name A–Z</option>
+        <option value="-name" {% if sort == '-name' %}selected{% endif %}>Name Z–A</option>
+        <option value="-synced" {% if sort == '-synced' %}selected{% endif %}>Recently synced</option>
+        <option value="-created" {% if sort == '-created' %}selected{% endif %}>Newest</option>
+      </select>
+      <button class="btn btn-outline-light btn-sm" type="submit">Filter</button>
+      {% if "manage_accounts" in org_perms %}
+      <a class="btn btn-primary btn-sm ms-auto" href="{% url 'connected:create' %}">＋ Connect account</a>
+      {% endif %}
+    </form>
+  </div>
+  <div class="card-body p-0">
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr><th>Account</th><th>Provider</th><th>Identifier</th><th>Status</th><th>Health</th><th>Last sync</th><th>Tags</th></tr>
+        </thead>
+        <tbody>
+          {% for account in page.object_list %}
+          <tr>
+            <td><a href="{% url 'connected:detail' account.pk %}">{{ account.name }}</a></td>
+            <td class="mono">{{ account.provider }}</td>
+            <td class="mono text-muted">{{ account.external_id|truncatechars:22 }}</td>
+            <td><span class="chip chip-{{ account.status }}">{{ account.get_status_display }}</span></td>
+            <td><span class="chip chip-{{ account.health }}">{{ account.get_health_display }}</span></td>
+            <td class="text-muted">{% if account.last_synced_at %}{{ account.last_synced_at|timesince }} ago{% else %}—{% endif %}</td>
+            <td>
+              {% for tag in account.tags %}<span class="chip me-1">{{ tag }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="▣" title="No accounts found" hint="Adjust filters or connect your first account." cta_url="/accounts/new/" cta_label="Connect account" %}
+    {% endif %}
+  </div>
+</div>
+{% with querystring="q="|add:q|add:"&status="|add:status|add:"&provider="|add:provider|add:"&sort="|add:sort|add:"&" %}
+{% include "partials/pagination.html" %}
+{% endwith %}
+{% endblock %}

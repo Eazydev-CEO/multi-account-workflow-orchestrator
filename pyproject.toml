@@ -1,0 +1,29 @@
+[project]
+name = "multi-account-orchestrator"
+version = "1.0.0"
+description = "Secure control platform for running approved workflows across owned business accounts."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+exclude = ["migrations", ".venv", "staticfiles"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ"]
+ignore = [
+    "B008",  # function call in default argument (DRF pattern)
+    "DJ001", # null=True on char fields is intentional in places
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-q --tb=short"
+filterwarnings = [
+    "ignore::DeprecationWarning:celery.*",
+]

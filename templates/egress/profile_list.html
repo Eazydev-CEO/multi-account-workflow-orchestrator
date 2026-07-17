@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Egress Profiles{% endblock %}
+{% block page_title %}Egress Profiles{% endblock %}
+{% block content %}
+<div class="alert alert-info" style="font-size:.86rem;">
+  Egress profiles describe <strong>approved network routing for infrastructure your company owns</strong>
+  (e.g. a fixed corporate gateway whose IP a provider has allow-listed). Every run records the profile it
+  used so traffic stays attributable and auditable.
+</div>
+<div class="glass-card">
+  <div class="card-header">
+    Profiles
+    {% if "manage_egress" in org_perms %}
+    <a class="btn btn-primary btn-sm ms-auto" href="{% url 'egress:create' %}">＋ New profile</a>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    {% if profiles %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Name</th><th>Region</th><th>Route type</th><th>Health</th><th>Providers</th><th>Last check</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          {% for p in profiles %}
+          <tr>
+            <td class="fw-semibold">{{ p.name }}{% if not p.is_active %} <span class="chip chip-archived">inactive</span>{% endif %}</td>
+            <td class="text-muted">{{ p.region|default:"—" }}</td>
+            <td>{{ p.get_route_type_display }}</td>
+            <td><span class="chip chip-{{ p.health_status }}">{{ p.get_health_status_display }}</span></td>
+            <td>{% for key in p.assigned_providers %}<span class="chip me-1">{{ key }}</span>{% empty %}<span class="text-muted">none</span>{% endfor %}</td>
+            <td class="text-muted" style="font-size:.8rem;">
+              {% if p.last_checked_at %}{{ p.last_checked_at|timesince }} ago<br>{{ p.last_check_detail|truncatechars:36 }}{% else %}never{% endif %}
+            </td>
+            <td class="text-end">
+              {% if "manage_egress" in org_perms %}
+              <form class="d-inline" method="post" action="{% url 'egress:check' p.pk %}">{% csrf_token %}
+                <button class="btn btn-ghost btn-sm" type="submit">Check now</button>
+              </form>
+              <a class="btn btn-ghost btn-sm" href="{% url 'egress:edit' p.pk %}">Edit</a>
+              <form class="d-inline" method="post" action="{% url 'egress:delete' p.pk %}" data-confirm="Delete egress profile '{{ p.name }}'? Future runs assigned to it fall back to direct routing.">
+                {% csrf_token %}<button class="btn btn-ghost btn-sm text-danger" type="submit">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="⇄" title="No egress profiles" hint="Optional: describe your approved company gateways so runs record which route served them." %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+{% block page_title %}Workflow Runs{% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    <form class="d-flex flex-wrap gap-2 align-items-center w-100" method="get">
+      <select name="status" class="form-select form-select-sm" style="max-width:190px;" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="workflow" class="form-select form-select-sm" style="max-width:220px;" aria-label="Filter by workflow">
+        <option value="">All workflows</option>
+        {% for t in templates %}<option value="{{ t.pk }}" {% if workflow == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+      <select name="trigger" class="form-select form-select-sm" style="max-width:150px;" aria-label="Filter by trigger">
+        <option value="">All triggers</option>
+        <option value="manual" {% if trigger == 'manual' %}selected{% endif %}>Manual</option>
+        <option value="scheduled" {% if trigger == 'scheduled' %}selected{% endif %}>Scheduled</option>
+        <option value="webhook" {% if trigger == 'webhook' %}selected{% endif %}>Webhook</option>
+      </select>
+      <button class="btn btn-outline-light btn-sm" type="submit">Filter</button>
+      {% if "run_workflows" in org_perms %}
+      <a class="btn btn-primary btn-sm ms-auto" href="{% url 'runs:start' %}">▶ Start a run</a>
+      {% endif %}
+    </form>
+  </div>
+  <div class="card-body p-0">
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Run</th><th>Workflow</th><th>Trigger</th><th>Status</th><th style="min-width:140px;">Progress</th><th>By</th><th>Created</th></tr></thead>
+        <tbody>
+          {% for run in page.object_list %}
+          <tr>
+            <td><a href="{% url 'runs:detail' run.pk %}">#{{ run.pk }}</a></td>
+            <td>{{ run.template.name|truncatechars:30 }}</td>
+            <td>{{ run.trigger }}</td>
+            <td><span class="chip chip-{{ run.status }}">{{ run.get_status_display }}</span></td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-grow-1" role="progressbar" aria-valuenow="{{ run.progress_percent }}" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar" style="width:{{ run.progress_percent }}%;"></div>
+                </div>
+                <span class="text-muted" style="font-size:.75rem;">{{ run.completed_jobs }}/{{ run.total_jobs }}{% if run.failed_jobs %} <span class="text-danger">({{ run.failed_jobs }}✗)</span>{% endif %}</span>
+              </div>
+            </td>
+            <td class="text-muted">{{ run.initiated_by.short_name|default:run.trigger }}</td>
+            <td class="text-muted">{{ run.created_at|timesince }} ago</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="⟳" title="No runs match" hint="Adjust the filters or start a new run." cta_url="/runs/start/" cta_label="Start a run" %}
+    {% endif %}
+  </div>
+</div>
+{% with querystring="status="|add:status|add:"&workflow="|add:workflow|add:"&trigger="|add:trigger|add:"&" %}{% include "partials/pagination.html" %}{% endwith %}
+{% endblock %}

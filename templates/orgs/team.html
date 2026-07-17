@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Team & Roles{% endblock %}
+{% block page_title %}Team &amp; Roles{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <div class="glass-card">
+      <div class="card-header">Members of {{ active_org.name }}</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Member</th><th>Role</th><th>Joined</th>{% if can_manage %}<th class="text-end">Manage</th>{% endif %}</tr></thead>
+            <tbody>
+              {% for m in members %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ m.user.short_name }}</div>
+                  <div class="text-muted" style="font-size:.78rem;">{{ m.user.email }}</div>
+                </td>
+                <td><span class="chip">{{ m.get_role_display }}</span></td>
+                <td class="text-muted">{{ m.created_at|date:"M d, Y" }}</td>
+                {% if can_manage %}
+                <td class="text-end" style="min-width:260px;">
+                  <form class="d-inline-flex gap-1" method="post" action="{% url 'orgs:change_role' m.pk %}">
+                    {% csrf_token %}
+                    <select name="role" class="form-select form-select-sm" style="max-width:130px;" aria-label="Role for {{ m.user.email }}">
+                      {% for value, label in roles %}<option value="{{ value }}" {% if m.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                    <button class="btn btn-outline-light btn-sm" type="submit">Set</button>
+                  </form>
+                  <form class="d-inline" method="post" action="{% url 'orgs:remove_member' m.pk %}" data-confirm="Remove {{ m.user.email }} from {{ active_org.name }}?">
+                    {% csrf_token %}<button class="btn btn-ghost btn-sm text-danger" type="submit">Remove</button>
+                  </form>
+                </td>
+                {% endif %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-card mt-3">
+      <div class="card-header">Role capabilities</div>
+      <div class="card-body" style="font-size:.85rem;">
+        <div class="row g-3">
+          <div class="col-md-3"><span class="chip chip-published">Owner</span><div class="text-muted mt-1">Everything, incl. org settings and owner management.</div></div>
+          <div class="col-md-3"><span class="chip chip-running">Admin</span><div class="text-muted mt-1">Manage accounts, workflows, schedules, approvals, keys, egress, members.</div></div>
+          <div class="col-md-3"><span class="chip chip-pending">Operator</span><div class="text-muted mt-1">Start and control runs; submit work for approval.</div></div>
+          <div class="col-md-3"><span class="chip">Viewer</span><div class="text-muted mt-1">Read-only dashboards, runs, and accounts.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    {% if can_manage %}
+    <div class="glass-card">
+      <div class="card-header">Invite a member</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'orgs:invite' %}" data-loading>
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" required placeholder="colleague@company.com">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Role</label>
+            <select name="role" class="form-select">
+              {% for value, label in roles %}{% if value != 'owner' or active_membership.role == 'owner' %}
+              <option value="{{ value }}" {% if value == 'viewer' %}selected{% endif %}>{{ label }}</option>
+              {% endif %}{% endfor %}
+            </select>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">Send invitation</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="glass-card mt-3">
+      <div class="card-header">Pending invitations</div>
+      <div class="card-body p-0">
+        {% if invitations %}
+        <div class="table-responsive"><table class="table align-middle"><tbody>
+          {% for invite in invitations %}
+          <tr>
+            <td>
+              {{ invite.email }}
+              <div class="text-muted" style="font-size:.75rem;">{{ invite.get_role_display }} · expires {{ invite.expires_at|timeuntil }} from now</div>
+            </td>
+            {% if can_manage %}
+            <td class="text-end">
+              <form method="post" action="{% url 'orgs:revoke_invite' invite.pk %}">{% csrf_token %}
+                <button class="btn btn-ghost btn-sm text-danger" type="submit">Revoke</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody></table></div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="✉" title="No pending invitations" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

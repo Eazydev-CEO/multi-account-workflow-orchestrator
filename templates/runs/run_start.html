@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Start a run{% endblock %}
+{% block page_title %}Start a run{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-8">
+    <div class="glass-card">
+      <div class="card-header">1 · Choose workflow and targets</div>
+      <div class="card-body">
+        {% if templates %}
+        <form method="post" data-loading>
+          {% csrf_token %}
+          <input type="hidden" name="stage" value="preview">
+          <div class="mb-3">
+            <label class="form-label">Published workflow</label>
+            <select class="form-select" name="template_id" id="templateSelect" required>
+              <option value="">— select —</option>
+              {% for t in templates %}
+              <option value="{{ t.pk }}" {% if preselected_template == t.pk|stringformat:"s" %}selected{% endif %}>
+                {{ t.name }} ({{ t.provider }}{% if t.requires_approval %} · needs approval{% endif %})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label d-block">Target</label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="target_mode" id="modeAccounts" value="accounts" checked>
+              <label class="form-check-label" for="modeAccounts">Selected accounts</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="target_mode" id="modeGroup" value="group">
+              <label class="form-check-label" for="modeGroup">Account group</label>
+            </div>
+          </div>
+
+          <div class="mb-3" id="groupBox" style="display:none;">
+            <label class="form-label">Group</label>
+            <select class="form-select" name="group_id">
+              <option value="">— select group —</option>
+              {% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+            </select>
+            <div class="form-text">Accounts not matching the workflow provider or not Active are skipped.</div>
+          </div>
+
+          <div class="mb-3" id="accountsBox">
+            <label class="form-label d-flex align-items-center">
+              Accounts <span class="text-muted ms-2" style="font-size:.75rem;">(<span id="selCount">0</span> selected)</span>
+              <label class="ms-auto d-flex align-items-center gap-2" style="font-size:.8rem;">
+                <input type="checkbox" class="form-check-input" data-check-all=".acct-box"> select all
+              </label>
+            </label>
+            <div class="glass-card p-2" style="max-height:280px; overflow-y:auto;" id="accountList">
+              <div class="text-muted p-2">Choose a workflow to load its eligible accounts…</div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Run variables (JSON, overrides workflow defaults)</label>
+            <textarea class="form-control mono" name="variables" rows="2" placeholder='{"message": "Hello"}'>{}</textarea>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Preview run →</button>
+        </form>
+        {% else %}
+        {% include "partials/empty.html" with glyph="⚙" title="No published workflows" hint="Publish a workflow first, then start runs from here." cta_url="/workflows/" cta_label="Go to workflows" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ request.csp_nonce }}">
+(function ($) {
+  function loadAccounts() {
+    var id = $("#templateSelect").val();
+    if (!id) return;
+    $.get("{% url 'runs:target_options' %}", {template_id: id}, function (res) {
+      var $list = $("#accountList").empty();
+      if (!res.accounts.length) {
+        $list.append('<div class="text-muted p-2">No Active accounts for provider "' + res.provider + '".</div>');
+        return;
+      }
+      res.accounts.forEach(function (a) {
+        $list.append(
+          '<div class="form-check">' +
+          '<input class="form-check-input acct-box" data-count-into="#selCount" type="checkbox" name="account_ids" value="' + a.id + '" id="acct' + a.id + '">' +
+          '<label class="form-check-label" for="acct' + a.id + '">' + a.name +
+          ' <span class="text-muted mono" style="font-size:.75rem;">' + a.external_id + '</span>' +
+          ' <span class="chip chip-' + a.health + '" style="font-size:.65rem;">' + a.health + "</span></label></div>"
+        );
+      });
+    });
+  }
+  $("#templateSelect").on("change", loadAccounts);
+  if ($("#templateSelect").val()) loadAccounts();
+  $("input[name=target_mode]").on("change", function () {
+    var group = $("#modeGroup").is(":checked");
+    $("#groupBox").toggle(group);
+    $("#accountsBox").toggle(!group);
+  });
+})(jQuery);
+</script>
+{% endblock %}

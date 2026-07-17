@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Provider Integrations{% endblock %}
+{% block page_title %}Provider Integrations{% endblock %}
+{% block content %}
+<div class="alert alert-info" style="font-size:.86rem;">
+  Integrations use each provider's <strong>official API with approved OAuth/API credentials</strong> for
+  accounts your business controls. Rate limits are honoured (429 + Retry-After), and a circuit breaker
+  pauses calls to a provider that keeps failing.
+</div>
+<div class="row g-3">
+  {% for row in rows %}
+  <div class="col-12 col-lg-6">
+    <div class="glass-card h-100">
+      <div class="card-header">
+        {{ row.adapter.name }}
+        <span class="mono text-muted ms-2" style="font-size:.75rem;">{{ row.adapter.key }}</span>
+        <span class="chip chip-{{ row.health.status }} ms-auto">{{ row.health.status }}</span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted" style="font-size:.86rem;">{{ row.adapter.description }}</p>
+        <dl class="row mb-2" style="font-size:.85rem;">
+          <dt class="col-6 text-muted">Connected accounts</dt>
+          <dd class="col-6">{{ row.account_count }} ({{ row.active_count }} active)</dd>
+          <dt class="col-6 text-muted">Max concurrency</dt><dd class="col-6">{{ row.adapter.max_concurrency }}</dd>
+          <dt class="col-6 text-muted">Circuit breaker</dt>
+          <dd class="col-6">{{ row.health.circuit }}{% if row.health.consecutive_failures %} · {{ row.health.consecutive_failures }} consecutive failures{% endif %}</dd>
+          <dt class="col-6 text-muted">Lifetime calls</dt>
+          <dd class="col-6">{{ row.health.total_ok }} ok · {{ row.health.total_failed }} failed</dd>
+        </dl>
+        <div>
+          {% for cap in row.capabilities %}<span class="chip me-1 mb-1">{{ cap }}</span>{% endfor %}
+        </div>
+        <div class="mt-3">
+          <a class="btn btn-outline-light btn-sm" href="{% url 'connected:create' %}">＋ Connect {{ row.adapter.name }} account</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">{% include "partials/empty.html" with glyph="☍" title="No providers registered" %}</div>
+  {% endfor %}
+  <div class="col-12 col-lg-6">
+    <div class="glass-card h-100" style="border-style:dashed;">
+      <div class="card-body empty-state">
+        <div class="glyph">＋</div>
+        <div class="title">Add a real provider</div>
+        <div style="font-size:.85rem;">
+          Implement the 5-method adapter interface against the provider's official API and register it —
+          no core changes needed. See ARCHITECTURE.md → “Adding a provider adapter”.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

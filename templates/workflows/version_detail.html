@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ template.name }} v{{ version.number }}{% endblock %}
+{% block page_title %}{{ template.name }} · v{{ version.number }} (immutable){% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    Version {{ version.number }}
+    <span class="text-muted ms-2" style="font-size:.78rem;">
+      published {{ version.published_at }} by {{ version.published_by|default:"—" }} ·
+      checksum <span class="mono">{{ version.checksum|slice:":16" }}</span>
+    </span>
+    <a class="btn btn-ghost btn-sm ms-auto" href="{% url 'workflows:detail' template.pk %}">← Back to workflow</a>
+  </div>
+  <div class="card-body">
+    <pre class="code-block mb-0">{{ definition_pretty }}</pre>
+  </div>
+</div>
+{% endblock %}

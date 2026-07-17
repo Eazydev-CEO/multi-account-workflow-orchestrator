@@ -1,0 +1,50 @@
+Source-Available License
+Copyright (c) 2026 Ezekiel Obiajulu. All rights reserved.
+
+This repository is published publicly so that it can be read, evaluated, and
+learned from. It is source-available, not open source: no redistribution or
+production-use rights are granted by publication alone.
+
+1. Permitted without asking
+
+   a. Viewing, reading, and studying the source code.
+   b. Cloning the repository and running it locally or in a private, non-production
+      environment for evaluation, testing, or educational purposes.
+   c. Quoting short excerpts with attribution, for example in reviews, articles,
+      or discussion.
+
+2. Not permitted without prior written permission from the copyright holder
+
+   a. Use in production, or use in or by any commercial product or service.
+   b. Redistribution, publication, sublicensing, selling, or hosting the software
+      or a substantial portion of it, whether modified or unmodified.
+   c. Creating and distributing derivative works.
+   d. Removing or altering this notice or the copyright attribution.
+
+3. Contributions
+
+   By submitting a contribution you grant the copyright holder a perpetual,
+   worldwide, irrevocable, royalty-free licence to use, modify, and distribute
+   that contribution as part of this project.
+
+4. Third-party components
+
+   This project depends on third-party software (including Django, Django REST
+   Framework, Celery, Redis, PostgreSQL, Bootstrap, Chart.js, and jQuery), each
+   governed by its own licence. Those licences are unaffected by this notice and
+   continue to apply to their respective components.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF,
+   OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+6. Requesting other uses
+
+   To discuss a licence for any use not permitted above, open an issue in the
+   repository.

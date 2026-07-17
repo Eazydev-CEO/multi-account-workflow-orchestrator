@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{% if profile %}Edit egress profile{% else %}New egress profile{% endif %}{% endblock %}
+{% block page_title %}{% if profile %}Edit egress profile{% else %}New egress profile{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-7">
+    <div class="glass-card">
+      <div class="card-header">{% if profile %}{{ profile.name }}{% else %}New profile{% endif %}</div>
+      <div class="card-body">
+        <div class="alert alert-warning py-2" style="font-size:.83rem;">
+          Only company-owned/approved routes. This is policy-controlled routing with full logging —
+          not an anonymization or evasion mechanism.
+        </div>
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>{% endif %}
+        <form method="post" data-loading>
+          {% csrf_token %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Name</label>
+              <input type="text" name="name" class="form-control {% if form.name.errors %}is-invalid{% endif %}" value="{{ form.name.value|default:'' }}" required maxlength="120" placeholder="HQ Gateway (Lagos)">
+              {% for e in form.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Region</label>
+              <input type="text" name="region" class="form-control" value="{{ form.region.value|default:'' }}" placeholder="eu-west-1 / Lagos DC">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Route type</label>
+              <select name="route_type" class="form-select">
+                {% for value, label in form.route_type.field.choices %}
+                <option value="{{ value }}" {% if form.route_type.value == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Internal health check URL (optional)</label>
+              <input type="url" name="health_check_url" class="form-control {% if form.health_check_url.errors %}is-invalid{% endif %}" value="{{ form.health_check_url.value|default:'' }}" placeholder="https://gateway.internal/healthz">
+              {% for e in form.health_check_url.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label class="form-label d-block">Assigned providers</label>
+              {% for choice in form.assigned %}
+              <div class="form-check form-check-inline">{{ choice.tag }}
+                <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+              </div>
+              {% endfor %}
+              <div class="form-text">Runs on these providers record this profile (first active match by name).</div>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="id_is_active" name="is_active" {% if form.is_active.value %}checked{% endif %}>
+                <label class="form-check-label" for="id_is_active">Active</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Notes</label>
+              <textarea name="notes" rows="2" class="form-control">{{ form.notes.value|default:'' }}</textarea>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-primary" type="submit">Save profile</button>
+            <a class="btn btn-outline-light" href="{% url 'egress:list' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

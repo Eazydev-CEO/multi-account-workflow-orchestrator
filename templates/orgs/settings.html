@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Organization Settings{% endblock %}
+{% block page_title %}Organization Settings{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-7">
+    <div class="glass-card">
+      <div class="card-header">{{ org.name }}</div>
+      <div class="card-body">
+        {% if "manage_org" in org_perms %}
+        <form method="post" data-loading>
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Organization name</label>
+            <input type="text" name="name" class="form-control" value="{{ org.name }}" required maxlength="120">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Max concurrent jobs (org-wide)</label>
+            <input type="number" name="max_concurrent_jobs" class="form-control" min="1" max="500" value="{{ org.max_concurrent_jobs }}">
+            <div class="form-text">Hard ceiling across all workflows; individual workflows can set lower limits, never higher. Platform cap also applies.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notes</label>
+            <textarea name="notes" rows="3" class="form-control">{{ org.notes }}</textarea>
+          </div>
+          <button class="btn btn-primary" type="submit">Save settings</button>
+        </form>
+        {% else %}
+        <dl class="row mb-0" style="font-size:.9rem;">
+          <dt class="col-5 text-muted">Name</dt><dd class="col-7">{{ org.name }}</dd>
+          <dt class="col-5 text-muted">Max concurrent jobs</dt><dd class="col-7">{{ org.max_concurrent_jobs }}</dd>
+          <dt class="col-5 text-muted">Created</dt><dd class="col-7">{{ org.created_at|date:"M d, Y" }}</dd>
+        </dl>
+        <div class="alert alert-info py-2 mt-3 mb-0" style="font-size:.83rem;">Only Owners can change organization settings.</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="glass-card mt-3">
+      <div class="card-header">Compliance boundary</div>
+      <div class="card-body text-muted" style="font-size:.86rem;">
+        This workspace may only connect accounts the business owns or is explicitly authorized to operate,
+        through approved OAuth/API credentials and official provider APIs. Browser automation of third-party
+        platforms, CAPTCHA bypassing, credential harvesting, automated account creation, fingerprint spoofing,
+        rate-limit evasion, and detection-evasion proxying are not supported and must not be requested from
+        provider adapters. See SECURITY.md for the full policy.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}{% if schedule %}Edit schedule{% else %}New schedule{% endif %}{% endblock %}
+{% block page_title %}{% if schedule %}Edit schedule · {{ schedule.name }}{% else %}New schedule{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-8">
+    <form method="post" data-loading>
+      {% csrf_token %}
+      <div class="glass-card">
+        <div class="card-header">Schedule</div>
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>{% endif %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Name</label>
+              <input type="text" name="name" class="form-control {% if form.name.errors %}is-invalid{% endif %}" value="{{ form.name.value|default:'' }}" required maxlength="140">
+              {% for e in form.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Workflow (published)</label>
+              <select name="template" class="form-select {% if form.template.errors %}is-invalid{% endif %}" required>
+                <option value="">— select —</option>
+                {% for t in form.template.field.queryset %}
+                <option value="{{ t.pk }}" {% if form.template.value|stringformat:"s" == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+              </select>
+              {% for e in form.template.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Type</label>
+              <select name="kind" id="kindSelect" class="form-select">
+                <option value="once" {% if form.kind.value == 'once' %}selected{% endif %}>One-time</option>
+                <option value="interval" {% if form.kind.value == 'interval' %}selected{% endif %}>Recurring interval</option>
+                <option value="cron" {% if form.kind.value == 'cron' %}selected{% endif %}>Cron expression</option>
+              </select>
+            </div>
+            <div class="col-md-4 kind-field" data-kind="once">
+              <label class="form-label">Run at (UTC)</label>
+              <input type="datetime-local" name="run_at" class="form-control {% if form.run_at.errors %}is-invalid{% endif %}" value="{{ form.run_at.value|date:'Y-m-d\TH:i'|default:form.run_at.value|default:'' }}">
+              {% for e in form.run_at.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4 kind-field" data-kind="interval">
+              <label class="form-label">Every (seconds, ≥60)</label>
+              <input type="number" name="every_seconds" min="60" class="form-control {% if form.every_seconds.errors %}is-invalid{% endif %}" value="{{ form.every_seconds.value|default:'' }}">
+              {% for e in form.every_seconds.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4 kind-field" data-kind="cron">
+              <label class="form-label">Cron expression</label>
+              <input type="text" name="cron_expr" class="form-control mono {% if form.cron_expr.errors %}is-invalid{% endif %}" value="{{ form.cron_expr.value|default:'' }}" placeholder="0 9 * * 1-5">
+              {% for e in form.cron_expr.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Timezone</label>
+              <input type="text" name="timezone_name" class="form-control {% if form.timezone_name.errors %}is-invalid{% endif %}" value="{{ form.timezone_name.value|default:'UTC' }}" placeholder="Africa/Lagos">
+              {% for e in form.timezone_name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Load Distribution Window override (s)</label>
+              <input type="number" name="jitter_override_seconds" min="0" max="21600" class="form-control" value="{{ form.jitter_override_seconds.value|default:'' }}" placeholder="workflow default">
+              <div class="form-text">Spreads job starts to avoid an internal spike at the fire time.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Run variables (JSON)</label>
+              <textarea name="variables_json" rows="1" class="form-control mono {% if form.variables_json.errors %}is-invalid{% endif %}">{{ form.variables_json.value|default:'{}' }}</textarea>
+              {% for e in form.variables_json.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card mt-3">
+        <div class="card-header">Targets</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label">Account group (preferred)</label>
+              <select name="target_group" class="form-select">
+                <option value="">— none, pick accounts below —</option>
+                {% for g in form.target_group.field.queryset %}
+                <option value="{{ g.pk }}" {% if form.target_group.value|stringformat:"s" == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>
+                {% endfor %}
+              </select>
+              {% for e in form.target_group.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-7">
+              <label class="form-label">Or explicit accounts</label>
+              <div class="glass-card p-2" style="max-height:220px; overflow-y:auto;">
+                {% for account in org_accounts %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="target_account_ids" value="{{ account.pk }}"
+                         id="tacct{{ account.pk }}" {% if account.pk in selected_ids %}checked{% endif %}>
+                  <label class="form-check-label" for="tacct{{ account.pk }}">
+                    {{ account.name }} <span class="text-muted mono" style="font-size:.72rem;">{{ account.provider }}</span>
+                  </label>
+                </div>
+                {% empty %}<div class="text-muted">No accounts yet.</div>{% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" type="submit">Save &amp; preview</button>
+        <a class="btn btn-outline-light" href="{% url 'schedules:calendar' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ request.csp_nonce }}">
+(function ($) {
+  function syncKind() {
+    var kind = $("#kindSelect").val();
+    $(".kind-field").each(function () {
+      $(this).toggle($(this).data("kind") === kind);
+    });
+  }
+  $("#kindSelect").on("change", syncKind);
+  syncKind();
+})(jQuery);
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Accept invitation{% endblock %}
+{% block page_title %}Invitation{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="glass-card">
+      <div class="card-body text-center">
+        <div style="font-size:2rem;">🏢</div>
+        <h5 class="mt-2">Join {{ invitation.organization.name }}</h5>
+        <p class="text-muted">{{ invitation.invited_by.short_name|default:"A teammate" }} invited you as
+          <span class="chip">{{ invitation.get_role_display }}</span></p>
+        <form method="post">{% csrf_token %}
+          <button class="btn btn-primary w-100" type="submit">Accept invitation</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

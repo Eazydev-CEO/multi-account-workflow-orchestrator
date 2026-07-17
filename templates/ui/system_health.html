@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}System Health{% endblock %}
+{% block page_title %}System Health{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-6 col-md-3">
+    <div class="glass-card stat-card">
+      <div class="label">Database</div>
+      <div class="value">{% if live.db_ok %}<span class="text-success">OK</span>{% else %}<span class="text-danger">Down</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card stat-card">
+      <div class="label">Redis</div>
+      <div class="value">{% if live.redis_ok %}<span class="text-success">OK</span>{% else %}<span class="text-danger">Down</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card stat-card">
+      <div class="label">Workers online</div>
+      <div class="value {% if not live.workers_online %}text-warning{% endif %}">{{ live.workers_online }}</div>
+      <div class="hint">celery ping</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card stat-card">
+      <div class="label">Queue depth</div>
+      <div class="value">{{ live.queue_depth }}</div>
+      <div class="hint">
+        {% for name, depth in live.queue_depths.items %}{{ name }}:{{ depth }}{% if not forloop.last %} · {% endif %}{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-lg-6">
+    <div class="glass-card">
+      <div class="card-header">Provider health</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Provider</th><th>Status</th><th>Circuit</th><th class="text-end">OK / Failed</th></tr></thead>
+            <tbody>
+              {% for p in providers %}
+              <tr>
+                <td class="mono">{{ p.provider }}</td>
+                <td><span class="chip chip-{{ p.status }}">{{ p.status }}</span></td>
+                <td>{{ p.circuit }}{% if p.consecutive_failures %} · {{ p.consecutive_failures }} consecutive failures{% endif %}</td>
+                <td class="text-end mono">{{ p.total_ok }} / {{ p.total_failed }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="glass-card mt-3">
+      <div class="card-header">Background schedule (Celery beat)</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table">
+            <tbody>
+              {% for name, cadence in beat_jobs %}
+              <tr><td class="mono">{{ name }}</td><td class="text-end text-muted">{{ cadence }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="glass-card">
+      <div class="card-header">Health snapshots (most recent first)</div>
+      <div class="card-body p-0">
+        {% if snapshots %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Time</th><th>DB</th><th>Redis</th><th>Workers</th><th>Queue</th><th>Running jobs</th></tr></thead>
+            <tbody>
+              {% for s in snapshots %}
+              <tr>
+                <td class="text-muted">{{ s.taken_at|date:"M d H:i" }}</td>
+                <td>{% if s.db_ok %}✅{% else %}⛔{% endif %}</td>
+                <td>{% if s.redis_ok %}✅{% else %}⛔{% endif %}</td>
+                <td>{{ s.workers_online }}</td>
+                <td>{{ s.queue_depth }}</td>
+                <td>{{ s.running_jobs }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="♥" title="No snapshots yet" hint="The beat scheduler records one snapshot per minute once running." %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

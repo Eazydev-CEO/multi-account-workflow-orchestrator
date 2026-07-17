@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Confirm run{% endblock %}
+{% block page_title %}2 · Confirm bulk run{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-7">
+    <div class="glass-card">
+      <div class="card-header">Pre-flight check — {{ template.name }}</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div class="glass-card stat-card">
+              <div class="label">Accounts</div>
+              <div class="value">{{ preview.account_count }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="glass-card stat-card">
+              <div class="label">Steps / account</div>
+              <div class="value">{{ preview.step_count }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="glass-card stat-card">
+              <div class="label">Est. duration</div>
+              <div class="value" style="font-size:1.2rem;">
+                {% if preview.estimated_seconds < 90 %}~{{ preview.estimated_seconds }}s
+                {% else %}~{{ preview.estimated_seconds|floatformat:0 }}s{% endif %}
+              </div>
+              <div class="hint">planning estimate</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="glass-card stat-card">
+              <div class="label">Concurrency</div>
+              <div class="value" style="font-size:1.2rem;">{{ preview.global_concurrency }}</div>
+              <div class="hint">{{ preview.per_account_concurrency }}/account</div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="row mt-3 mb-0" style="font-size:.88rem;">
+          <dt class="col-6 text-muted">Approval requirement</dt>
+          <dd class="col-6">{% if preview.requires_approval %}<span class="chip chip-pending">Approval required before execution</span>{% else %}None{% endif %}</dd>
+          <dt class="col-6 text-muted">Load Distribution Window</dt>
+          <dd class="col-6">{% if preview.jitter_seconds %}Job starts spread over {{ preview.jitter_seconds }}s{% else %}Off — all jobs enqueue immediately{% endif %}</dd>
+        </dl>
+
+        {% for warning in preview.warnings %}
+        <div class="alert alert-warning py-2 mt-3 mb-0" style="font-size:.85rem;">⚠️ {{ warning }}</div>
+        {% endfor %}
+
+        <form method="post" class="mt-4 d-flex gap-2" data-loading>
+          {% csrf_token %}
+          <input type="hidden" name="stage" value="confirm">
+          <input type="hidden" name="template_id" value="{{ template.pk }}">
+          <input type="hidden" name="target_mode" value="{{ target_mode }}">
+          <input type="hidden" name="group_id" value="{{ group_id }}">
+          {% for aid in account_ids %}<input type="hidden" name="account_ids" value="{{ aid }}">{% endfor %}
+          <textarea class="d-none" name="variables">{{ variables_raw }}</textarea>
+          <button class="btn btn-primary" type="submit">
+            {% if preview.requires_approval %}Submit for approval{% else %}▶ Start run across {{ preview.account_count }} account{{ preview.account_count|pluralize }}{% endif %}
+          </button>
+          <a class="btn btn-outline-light" href="{% url 'runs:start' %}">← Back</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

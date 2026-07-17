@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter">
+      <a class="btn {% if show == 'all' %}btn-primary{% else %}btn-outline-light{% endif %}" href="?show=all">All</a>
+      <a class="btn {% if show == 'unread' %}btn-primary{% else %}btn-outline-light{% endif %}" href="?show=unread">Unread</a>
+    </div>
+    <span class="ms-auto d-flex gap-2">
+      <a class="btn btn-outline-light btn-sm" href="{% url 'notifications:preferences' %}">Preferences</a>
+      <form method="post" action="{% url 'notifications:mark_all_read' %}">{% csrf_token %}
+        <button class="btn btn-outline-light btn-sm" type="submit">Mark all read</button>
+      </form>
+    </span>
+  </div>
+  <div class="card-body p-0">
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <tbody>
+          {% for n in page.object_list %}
+          <tr {% if not n.is_read %}class="notification-unread"{% endif %}>
+            <td style="width:36px;">
+              {% if n.level == 'error' %}⛔{% elif n.level == 'warning' %}⚠️{% elif n.level == 'success' %}✅{% else %}ℹ️{% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold" style="font-size:.9rem;">{{ n.title }}</div>
+              <div class="text-muted" style="font-size:.8rem;">{{ n.body|truncatechars:120 }}</div>
+              <div class="text-muted" style="font-size:.72rem;">
+                {{ n.created_at|timesince }} ago{% if n.organization %} · {{ n.organization.name }}{% endif %} · {{ n.get_event_display }}
+              </div>
+            </td>
+            <td class="text-end" style="min-width:160px;">
+              {% if n.link %}<a class="btn btn-ghost btn-sm" href="{{ n.link }}">Open</a>{% endif %}
+              {% if not n.is_read %}
+              <form class="d-inline" method="post" action="{% url 'notifications:mark_read' n.pk %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Mark read</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="🔔" title="All caught up" hint="Platform events land here — failures, approvals, disconnects, backlog warnings." %}
+    {% endif %}
+  </div>
+</div>
+{% with querystring="show="|add:show|add:"&" %}{% include "partials/pagination.html" %}{% endwith %}
+{% endblock %}

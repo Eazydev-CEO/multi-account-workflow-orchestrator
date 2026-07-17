@@ -1,0 +1,11 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block card %}
+<div class="text-center">
+  <div style="font-size:2.2rem;">📬</div>
+  <h5 class="mt-2">Check your email</h5>
+  <p class="text-muted">We sent a verification link{% if email %} to <strong>{{ email }}</strong>{% endif %}.
+    Click it to activate your account, then sign in.</p>
+  <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:login' %}">Back to sign in</a>
+</div>
+{% endblock %}

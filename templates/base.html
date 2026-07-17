@@ -1,0 +1,139 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Orchestrator{% endblock %} · Multi-Account Workflow Orchestrator</title>
+  <meta name="color-scheme" content="light dark">
+  {# Sets the theme on <html> before any markup renders — prevents a theme flash. #}
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+</head>
+<body class="mao-body">
+<a class="skip-link" href="#main">Skip to main content</a>
+<div class="mao-shell">
+
+  {# ---------------------------------------------------------- sidebar #}
+  <aside class="mao-sidebar d-none d-lg-block" aria-label="Main navigation">
+    {% include "partials/sidebar_content.html" %}
+  </aside>
+
+  {# ------------------------------------------------- mobile offcanvas #}
+  <div class="offcanvas offcanvas-start mao-offcanvas" tabindex="-1" id="mobileNav" aria-label="Navigation menu">
+    <div class="offcanvas-header pb-0">
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body pt-0">
+      {% include "partials/sidebar_content.html" %}
+    </div>
+  </div>
+
+  <div class="mao-main">
+    {# ---------------------------------------------------------- topbar #}
+    <header class="mao-topbar">
+      <button class="btn btn-ghost d-lg-none px-2" data-bs-toggle="offcanvas" data-bs-target="#mobileNav" aria-label="Open navigation menu">
+        <span aria-hidden="true" style="font-size:1.25rem;">☰</span>
+      </button>
+      <div class="page-title">{% block page_title %}{% endblock %}</div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <button type="button" class="theme-toggle" data-theme-toggle title="Toggle dark and light theme">
+          <span class="theme-icon icon-dark" aria-hidden="true">🌙</span>
+          <span class="theme-icon icon-light" aria-hidden="true">☀️</span>
+          <span class="d-none d-md-inline">Theme</span>
+        </button>
+        {% if active_org %}
+        <div class="dropdown">
+          <button class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="d-none d-sm-inline" aria-hidden="true">🏢 </span>{{ active_org.name|truncatechars:24 }}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><h6 class="dropdown-header">Switch organization</h6></li>
+            {% for m in org_memberships %}
+            <li>
+              <form method="post" action="{% url 'orgs:switch' %}">{% csrf_token %}
+                <input type="hidden" name="organization_id" value="{{ m.organization_id }}">
+                <button class="dropdown-item {% if m.organization_id == active_org.id %}active{% endif %}" type="submit">
+                  {{ m.organization.name }} <span class="text-muted">· {{ m.get_role_display }}</span>
+                </button>
+              </form>
+            </li>
+            {% endfor %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'orgs:create' %}">＋ New organization</a></li>
+          </ul>
+        </div>
+        {% endif %}
+        <a class="btn btn-ghost btn-sm position-relative" href="{% url 'notifications:list' %}" aria-label="Notifications">
+          <span aria-hidden="true">🔔</span>
+          {% if unread_notification_count %}
+          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:.6rem;">
+            {{ unread_notification_count }}
+            <span class="visually-hidden">unread notifications</span>
+          </span>
+          {% endif %}
+        </a>
+        <div class="dropdown">
+          <button class="btn btn-ghost btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            {{ request.user.short_name|truncatechars:18 }}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">Profile</a></li>
+            <li><a class="dropdown-item" href="{% url 'notifications:preferences' %}">Notification preferences</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+                <button class="dropdown-item" type="submit">Sign out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="mao-content" id="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{# --------------------------------------------------------- flash toasts #}
+<div class="toast-stack" aria-live="polite">
+  {% for message in messages %}
+  <div class="toast border-0" role="status">
+    <div class="toast-body d-flex align-items-start gap-2">
+      <span aria-hidden="true">
+        {% if message.tags == 'success' %}✅{% elif message.tags == 'error' %}⛔{% elif message.tags == 'warning' %}⚠️{% else %}ℹ️{% endif %}
+      </span>
+      <div>{{ message }}</div>
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# ------------------------------------------------- shared confirm modal #}
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">Please confirm</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+      </div>
+      <div class="modal-body" id="confirmModalBody">Are you sure?</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmModalYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'vendor/jquery.min.js' %}"></script>
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

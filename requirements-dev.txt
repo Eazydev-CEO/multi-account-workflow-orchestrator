@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8.3
+pytest-django>=4.9
+fakeredis>=2.26
+freezegun>=1.5
+ruff>=0.9

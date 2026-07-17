@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Account Groups{% endblock %}
+{% block page_title %}Account Groups{% endblock %}
+{% block content %}
+<div class="glass-card">
+  <div class="card-header">
+    Targeting groups
+    {% if "manage_groups" in org_perms %}
+    <a class="btn btn-primary btn-sm ms-auto" href="{% url 'connected:group_create' %}">＋ New group</a>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    {% if rows %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Group</th><th>Type</th><th>Members</th><th>Description</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="fw-semibold">{{ row.group.name }}</td>
+            <td>
+              {% if row.group.is_dynamic %}
+              <span class="chip chip-running">Dynamic filter</span>
+              {% else %}
+              <span class="chip">Static list</span>
+              {% endif %}
+            </td>
+            <td>{{ row.count }} account{{ row.count|pluralize }}</td>
+            <td class="text-muted">{{ row.group.description|truncatechars:60|default:"—" }}</td>
+            <td class="text-end">
+              {% if "manage_groups" in org_perms %}
+              <a class="btn btn-ghost btn-sm" href="{% url 'connected:group_edit' row.group.pk %}">Edit</a>
+              <form class="d-inline" method="post" action="{% url 'connected:group_delete' row.group.pk %}" data-confirm="Delete group '{{ row.group.name }}'? Schedules targeting it will stop resolving accounts.">
+                {% csrf_token %}
+                <button class="btn btn-ghost btn-sm text-danger" type="submit">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "partials/empty.html" with glyph="⬚" title="No groups yet" hint="Create groups like 'Lagos Clients' or 'Premium Customers' to target runs in bulk." cta_url="/accounts/groups/new/" cta_label="New group" %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block page_title %}Workflow · {{ template.name }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-xl-5">
+    <div class="glass-card">
+      <div class="card-header">
+        {{ template.name }}
+        <span class="chip chip-{{ template.status }} ms-auto">{{ template.get_status_display }}</span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted" style="font-size:.9rem;">{{ template.description|default:"No description." }}</p>
+        <dl class="row mb-0" style="font-size:.88rem;">
+          <dt class="col-6 text-muted">Provider</dt><dd class="col-6 mono">{{ template.provider }}</dd>
+          <dt class="col-6 text-muted">Trigger</dt><dd class="col-6">{{ template.get_trigger_type_display }}</dd>
+          <dt class="col-6 text-muted">Requires approval</dt><dd class="col-6">{{ template.requires_approval|yesno:"Yes,No" }}</dd>
+          <dt class="col-6 text-muted">Retry policy</dt>
+          <dd class="col-6">{{ template.max_retries }} retries · base {{ template.backoff_base_seconds }}s · max {{ template.backoff_max_seconds }}s</dd>
+          <dt class="col-6 text-muted">Per-account concurrency</dt><dd class="col-6">{{ template.per_account_concurrency }}</dd>
+          <dt class="col-6 text-muted">Global concurrency</dt><dd class="col-6">{{ template.global_concurrency }}</dd>
+          <dt class="col-6 text-muted">Load Distribution Window</dt>
+          <dd class="col-6">{% if template.jitter_seconds %}{{ template.jitter_seconds }}s{% else %}Off{% endif %}</dd>
+          <dt class="col-6 text-muted">Published version</dt>
+          <dd class="col-6">{% if template.current_version %}v{{ template.current_version.number }}{% else %}— not published —{% endif %}</dd>
+        </dl>
+        {% if template.trigger_type == 'webhook' and "manage_workflows" in org_perms %}
+        <hr style="border-color:var(--mao-border);">
+        <div style="font-size:.85rem;">
+          <div class="fw-semibold mb-1">Webhook trigger URL</div>
+          <code class="mono" style="word-break:break-all;">POST /webhooks/trigger/{{ template.pk }}/{{ template.trigger_token }}/</code>
+          <div class="form-text">Body: {"account_ids": [...] or "group_id": N, "variables": {...}}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="glass-card mt-3">
+      <div class="card-header">Actions</div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        {% if template.can_run and "run_workflows" in org_perms %}
+        <a class="btn btn-primary btn-sm" href="{% url 'runs:start' %}?workflow={{ template.pk }}">▶ Start run</a>
+        {% endif %}
+        {% if "manage_workflows" in org_perms %}
+        {% if template.is_editable %}
+        <a class="btn btn-outline-light btn-sm" href="{% url 'workflows:edit' template.pk %}">✎ Edit draft</a>
+        <form method="post" action="{% url 'workflows:publish' template.pk %}" data-confirm="Publish the current draft as v{% if template.current_version %}{{ template.current_version.number|add:1 }}{% else %}1{% endif %}? Published versions are immutable.">
+          {% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">⬆ Publish draft</button>
+        </form>
+        {% endif %}
+        {% if template.status == 'published' %}
+        <form method="post" action="{% url 'workflows:state' template.pk 'pause' %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">⏸ Pause</button>
+        </form>
+        {% elif template.status == 'paused' %}
+        <form method="post" action="{% url 'workflows:state' template.pk 'resume' %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">▶ Resume</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'workflows:state' template.pk 'clone' %}">{% csrf_token %}
+          <button class="btn btn-outline-light btn-sm" type="submit">⧉ Clone</button>
+        </form>
+        {% if template.status != 'archived' %}
+        <form method="post" action="{% url 'workflows:state' template.pk 'archive' %}" data-confirm="Archive '{{ template.name }}'? It can no longer run or be edited.">
+          {% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit">🗄 Archive</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="glass-card mt-3">
+      <div class="card-header">Versions (immutable)</div>
+      <div class="card-body p-0">
+        {% if versions %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <tbody>
+              {% for v in versions %}
+              <tr>
+                <td><a href="{% url 'workflows:version' template.pk v.number %}">v{{ v.number }}</a></td>
+                <td class="text-muted">{{ v.published_at|date:"M d, Y H:i" }}</td>
+                <td class="text-muted">{{ v.published_by|default:"—" }}</td>
+                <td class="mono text-muted" style="font-size:.72rem;">{{ v.checksum|slice:":12" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="⬆" title="Never published" hint="Publish the draft to create version 1." %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-7">
+    <div class="glass-card">
+      <div class="card-header">Draft steps ({{ steps|length }})</div>
+      <div class="card-body">
+        {% if steps %}
+        <div class="step-flow">
+          {% for step in steps %}
+          <div class="step-row">
+            <span class="idx">{{ forloop.counter }}</span>
+            <div class="flex-grow-1">
+              <div class="fw-semibold" style="font-size:.88rem;">{{ step.name }}</div>
+              <div class="text-muted mono" style="font-size:.75rem;">{{ step.id }} · {{ step.type }}</div>
+            </div>
+            <span class="chip">{{ step.type }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="▤" title="No steps in draft" hint="Open the builder to add steps." %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="glass-card mt-3">
+      <div class="card-header">Recent runs</div>
+      <div class="card-body p-0">
+        {% if runs %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Run</th><th>Trigger</th><th>Status</th><th>Jobs</th><th>Started</th></tr></thead>
+            <tbody>
+              {% for run in runs %}
+              <tr>
+                <td><a href="{% url 'runs:detail' run.pk %}">#{{ run.pk }}</a></td>
+                <td>{{ run.trigger }}</td>
+                <td><span class="chip chip-{{ run.status }}">{{ run.get_status_display }}</span></td>
+                <td>{{ run.completed_jobs }}/{{ run.total_jobs }}{% if run.failed_jobs %} · <span class="text-danger">{{ run.failed_jobs }} failed</span>{% endif %}</td>
+                <td class="text-muted">{{ run.created_at|timesince }} ago</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        {% include "partials/empty.html" with glyph="⟳" title="No runs yet" %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

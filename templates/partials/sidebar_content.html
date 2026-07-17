@@ -1,0 +1,69 @@
+<div class="mao-brand">
+  <div class="logo">MO</div>
+  <div>
+    <div class="name">Multi-Account<br>Orchestrator</div>
+    <div class="sub">Control platform</div>
+  </div>
+</div>
+
+<nav class="mao-nav nav flex-column" aria-label="Sections">
+  <div class="mao-nav-section">Overview</div>
+  <a class="nav-link {% if request.resolver_match.view_name == 'ui:dashboard' %}active{% endif %}" href="{% url 'ui:dashboard' %}">
+    <span class="ico">◧</span> Dashboard
+  </a>
+
+  <div class="mao-nav-section">Operations</div>
+  <a class="nav-link {% if request.resolver_match.namespace == 'runs' %}active{% endif %}" href="{% url 'runs:list' %}">
+    <span class="ico">⟳</span> Workflow Runs
+  </a>
+  <a class="nav-link {% if request.resolver_match.namespace == 'approvals' %}active{% endif %}" href="{% url 'approvals:list' %}">
+    <span class="ico">✓</span> Approval Center
+  </a>
+  <a class="nav-link {% if request.resolver_match.namespace == 'schedules' %}active{% endif %}" href="{% url 'schedules:calendar' %}">
+    <span class="ico">🗓</span> Schedule Calendar
+  </a>
+
+  <div class="mao-nav-section">Fleet</div>
+  <a class="nav-link {% if request.resolver_match.namespace == 'connected' and 'group' not in request.resolver_match.url_name %}active{% endif %}" href="{% url 'connected:list' %}">
+    <span class="ico">▣</span> Accounts
+  </a>
+  <a class="nav-link {% if 'group' in request.resolver_match.url_name and request.resolver_match.namespace == 'connected' %}active{% endif %}" href="{% url 'connected:groups' %}">
+    <span class="ico">⬚</span> Account Groups
+  </a>
+  <a class="nav-link {% if request.resolver_match.namespace == 'egress' %}active{% endif %}" href="{% url 'egress:list' %}">
+    <span class="ico">⇄</span> Egress Profiles
+  </a>
+  <a class="nav-link {% if request.resolver_match.namespace == 'providers' %}active{% endif %}" href="{% url 'providers:integrations' %}">
+    <span class="ico">☍</span> Provider Integrations
+  </a>
+
+  <div class="mao-nav-section">Build</div>
+  <a class="nav-link {% if request.resolver_match.namespace == 'workflows' %}active{% endif %}" href="{% url 'workflows:list' %}">
+    <span class="ico">⚙</span> Workflows
+  </a>
+
+  <div class="mao-nav-section">Insights</div>
+  <a class="nav-link {% if request.resolver_match.namespace == 'audits' %}active{% endif %}" href="{% url 'audits:activity' %}">
+    <span class="ico">☰</span> Activity Logs
+  </a>
+  <a class="nav-link {% if request.resolver_match.namespace == 'notifications' %}active{% endif %}" href="{% url 'notifications:list' %}">
+    <span class="ico">🔔</span> Notifications
+    {% if unread_notification_count %}<span class="badge rounded-pill bg-danger">{{ unread_notification_count }}</span>{% endif %}
+  </a>
+  <a class="nav-link {% if request.resolver_match.view_name == 'ui:system_health' %}active{% endif %}" href="{% url 'ui:system_health' %}">
+    <span class="ico">♥</span> System Health
+  </a>
+
+  <div class="mao-nav-section">Organization</div>
+  <a class="nav-link {% if 'team' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'orgs:team' %}">
+    <span class="ico">👥</span> Team &amp; Roles
+  </a>
+  <a class="nav-link {% if request.resolver_match.view_name == 'orgs:settings' %}active{% endif %}" href="{% url 'orgs:settings' %}">
+    <span class="ico">✦</span> Organization Settings
+  </a>
+  {% if "manage_api_keys" in org_perms %}
+  <a class="nav-link {% if request.resolver_match.namespace == 'integrations' %}active{% endif %}" href="{% url 'integrations:settings' %}">
+    <span class="ico">⌘</span> API &amp; Webhooks
+  </a>
+  {% endif %}
+</nav>

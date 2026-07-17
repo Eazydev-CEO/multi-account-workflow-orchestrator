@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% block title %}{% if template %}Edit {{ template.name }}{% else %}New workflow{% endif %}{% endblock %}
+{% block page_title %}{% if template %}Workflow builder · {{ template.name }}{% else %}Workflow builder{% endif %}{% endblock %}
+{% block content %}
+<form method="post" id="workflowForm" data-loading>
+  {% csrf_token %}
+  <input type="hidden" name="definition_json" id="definitionJson" value="{{ form.definition_json.value|default:'{}' }}">
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-5">
+      <div class="glass-card">
+        <div class="card-header">Template settings</div>
+        <div class="card-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors.0 }}</div>{% endif %}
+          {% for e in form.definition_json.errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Name</label>
+              <input type="text" name="name" class="form-control {% if form.name.errors %}is-invalid{% endif %}" value="{{ form.name.value|default:'' }}" required maxlength="160">
+              {% for e in form.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea name="description" rows="2" class="form-control">{{ form.description.value|default:'' }}</textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Provider</label>
+              <select name="provider" class="form-select">
+                {% for value, label in form.provider.field.choices %}
+                <option value="{{ value }}" {% if form.provider.value == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Trigger type</label>
+              <select name="trigger_type" class="form-select">
+                <option value="manual" {% if form.trigger_type.value == 'manual' %}selected{% endif %}>Manual</option>
+                <option value="scheduled" {% if form.trigger_type.value == 'scheduled' %}selected{% endif %}>Scheduled</option>
+                <option value="webhook" {% if form.trigger_type.value == 'webhook' %}selected{% endif %}>Event / Webhook</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="id_requires_approval" name="requires_approval" {% if form.requires_approval.value %}checked{% endif %}>
+                <label class="form-check-label" for="id_requires_approval">Require approval before runs execute</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card mt-3">
+        <div class="card-header">Execution policy</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-6 col-md-4">
+              <label class="form-label">Max retries</label>
+              <input type="number" name="max_retries" class="form-control" min="0" max="10" value="{{ form.max_retries.value|default:3 }}">
+              {% for e in form.max_retries.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label">Backoff base (s)</label>
+              <input type="number" step="0.1" name="backoff_base_seconds" class="form-control" value="{{ form.backoff_base_seconds.value|default:2.0 }}">
+              {% for e in form.backoff_base_seconds.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label">Backoff max (s)</label>
+              <input type="number" step="1" name="backoff_max_seconds" class="form-control" value="{{ form.backoff_max_seconds.value|default:300 }}">
+              {% for e in form.backoff_max_seconds.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label">Per-account concurrency</label>
+              <input type="number" name="per_account_concurrency" class="form-control" min="1" max="10" value="{{ form.per_account_concurrency.value|default:1 }}">
+              <div class="form-text">1 = jobs on the same account run one at a time.</div>
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label">Global concurrency</label>
+              <input type="number" name="global_concurrency" class="form-control" min="1" max="200" value="{{ form.global_concurrency.value|default:10 }}">
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label">Load Distribution Window (s)</label>
+              <input type="number" name="jitter_seconds" class="form-control" min="0" max="21600" value="{{ form.jitter_seconds.value|default:0 }}">
+              <div class="form-text">Spreads job starts across this window to smooth internal load.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card mt-3">
+        <div class="card-header">Variables <span class="text-muted ms-2" style="font-size:.75rem;">available as {% templatetag openvariable %}var.name{% templatetag closevariable %}</span></div>
+        <div class="card-body">
+          <div id="varRows"></div>
+          <button type="button" class="btn btn-outline-light btn-sm" id="addVar">＋ Add variable</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <div class="glass-card">
+        <div class="card-header">
+          Steps <span class="text-muted ms-1" style="font-size:.75rem;">(executed top to bottom)</span>
+          <div class="ms-auto dropdown">
+            <button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">＋ Add step</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              {% for t in step_types %}
+              <li><button type="button" class="dropdown-item add-step" data-type="{{ t }}">{{ t }}</button></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="stepList" class="step-flow"></div>
+          <div id="noSteps" class="empty-state" style="display:none;">
+            <div class="glyph">▤</div>
+            <div class="title">No steps yet</div>
+            <div>Add a provider_action step to call the provider's official API.</div>
+          </div>
+          <div id="validationBox" class="alert alert-danger mt-3" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" type="submit">💾 Save draft</button>
+        <button class="btn btn-outline-light" type="button" id="validateBtn">Validate definition</button>
+        <a class="btn btn-ghost" href="{% if template %}{% url 'workflows:detail' template.pk %}{% else %}{% url 'workflows:list' %}{% endif %}">Cancel</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ request.csp_nonce }}">
+  window.MAO_CAPABILITIES = {{ capabilities_json|safe }};
+  window.MAO_VALIDATE_URL = "{% url 'workflows:validate' %}";
+</script>
+<script nonce="{{ request.csp_nonce }}">
+{% verbatim %}
+(function ($) {
+  var CAPABILITIES = window.MAO_CAPABILITIES;
+  var definition = {};
+  try { definition = JSON.parse($("#definitionJson").val() || "{}"); } catch (e) { definition = {}; }
+  definition.variables = definition.variables || {};
+  definition.steps = definition.steps || [];
+
+  // ------------------------------------------------------------- variables
+  function renderVars() {
+    var $rows = $("#varRows").empty();
+    Object.keys(definition.variables).forEach(function (key) {
+      $rows.append(
+        '<div class="d-flex gap-2 mb-2 var-row">' +
+        '<input class="form-control form-control-sm var-key" placeholder="name" value="' + escapeHtml(key) + '">' +
+        '<input class="form-control form-control-sm var-val" placeholder="default value" value="' + escapeHtml(String(definition.variables[key])) + '">' +
+        '<button type="button" class="btn btn-ghost btn-sm text-danger del-var" aria-label="Remove variable">✕</button>' +
+        "</div>"
+      );
+    });
+  }
+  $("#addVar").on("click", function () {
+    definition.variables["var" + (Object.keys(definition.variables).length + 1)] = "";
+    renderVars();
+  });
+  $(document).on("click", ".del-var", function () { $(this).closest(".var-row").remove(); });
+
+  function collectVars() {
+    var vars = {};
+    $(".var-row").each(function () {
+      var key = $(this).find(".var-key").val().trim();
+      if (key) vars[key] = $(this).find(".var-val").val();
+    });
+    return vars;
+  }
+
+  // ------------------------------------------------------------------ steps
+  var TYPE_HINTS = {
+    provider_action: "Call the provider's official API through the adapter.",
+    transform: "Set values in the run context.",
+    condition: "Branch: jump to a step id when the comparison matches.",
+    delay: "Wait before continuing (long waits requeue, they don't block workers).",
+    approval: "Pause here until an Admin/Owner approves.",
+    notification: "Send an in-app notification.",
+    mark: "Explicitly finish the job as success or failure."
+  };
+
+  function stepConfigFields(step, i) {
+    var c = step.config = step.config || {};
+    if (step.type === "provider_action") {
+      var opts = CAPABILITIES.map(function (cap) {
+        return '<option value="' + cap + '"' + (c.action === cap ? " selected" : "") + ">" + cap + "</option>";
+      }).join("");
+      return '<div class="row g-2">' +
+        '<div class="col-md-5"><label class="form-label">Action</label><select class="form-select form-select-sm cfg" data-k="action">' +
+        '<option value="">— choose —</option>' + opts + "</select></div>" +
+        '<div class="col-md-7"><label class="form-label">Params (JSON)</label>' +
+        '<input class="form-control form-control-sm cfg-json" data-k="params" value="' + escapeHtml(JSON.stringify(c.params || {})) + '"></div></div>';
+    }
+    if (step.type === "transform") {
+      return '<label class="form-label">Set context values (JSON object)</label>' +
+        '<input class="form-control form-control-sm cfg-json" data-k="set" value="' + escapeHtml(JSON.stringify(c.set || {})) + '">';
+    }
+    if (step.type === "condition") {
+      var ops = ["eq","ne","gt","gte","lt","lte","contains","truthy","falsy"].map(function (op) {
+        return '<option' + (c.op === op ? " selected" : "") + ">" + op + "</option>";
+      }).join("");
+      return '<div class="row g-2">' +
+        '<div class="col-md-4"><label class="form-label">Left</label><input class="form-control form-control-sm cfg" data-k="left" value="' + escapeHtml(c.left || "") + '" placeholder="{{ctx.value}}"></div>' +
+        '<div class="col-md-2"><label class="form-label">Op</label><select class="form-select form-select-sm cfg" data-k="op">' + ops + "</select></div>" +
+        '<div class="col-md-2"><label class="form-label">Right</label><input class="form-control form-control-sm cfg" data-k="right" value="' + escapeHtml(c.right !== undefined ? String(c.right) : "") + '"></div>' +
+        '<div class="col-md-2"><label class="form-label">Then goto</label><input class="form-control form-control-sm cfg" data-k="then_goto" value="' + escapeHtml(c.then_goto || "") + '" placeholder="s4"></div>' +
+        '<div class="col-md-2"><label class="form-label">Else goto</label><input class="form-control form-control-sm cfg" data-k="else_goto" value="' + escapeHtml(c.else_goto || "") + '" placeholder="blank = next"></div></div>';
+    }
+    if (step.type === "delay") {
+      return '<label class="form-label">Seconds (1–86400)</label>' +
+        '<input type="number" min="1" max="86400" class="form-control form-control-sm cfg-num" data-k="seconds" value="' + (c.seconds || 60) + '">';
+    }
+    if (step.type === "approval") {
+      return '<label class="form-label">Message for approvers</label>' +
+        '<input class="form-control form-control-sm cfg" data-k="message" value="' + escapeHtml(c.message || "") + '">';
+    }
+    if (step.type === "notification") {
+      return '<div class="row g-2">' +
+        '<div class="col-md-5"><label class="form-label">Title</label><input class="form-control form-control-sm cfg" data-k="title" value="' + escapeHtml(c.title || "") + '"></div>' +
+        '<div class="col-md-5"><label class="form-label">Body</label><input class="form-control form-control-sm cfg" data-k="body" value="' + escapeHtml(c.body || "") + '"></div>' +
+        '<div class="col-md-2"><label class="form-label">Level</label><select class="form-select form-select-sm cfg" data-k="level">' +
+        ["info","success","warning","error"].map(function (l) { return "<option" + (c.level === l ? " selected" : "") + ">" + l + "</option>"; }).join("") +
+        "</select></div></div>";
+    }
+    if (step.type === "mark") {
+      return '<div class="row g-2">' +
+        '<div class="col-md-4"><label class="form-label">Result</label><select class="form-select form-select-sm cfg" data-k="result">' +
+        '<option value="success"' + (c.result !== "failure" ? " selected" : "") + '>success</option>' +
+        '<option value="failure"' + (c.result === "failure" ? " selected" : "") + '>failure</option></select></div>' +
+        '<div class="col-md-8"><label class="form-label">Reason (for failure)</label><input class="form-control form-control-sm cfg" data-k="reason" value="' + escapeHtml(c.reason || "") + '"></div></div>';
+    }
+    return "";
+  }
+
+  function renderSteps() {
+    var $list = $("#stepList").empty();
+    $("#noSteps").toggle(definition.steps.length === 0);
+    definition.steps.forEach(function (step, i) {
+      step.id = step.id || "s" + (i + 1);
+      var html =
+        '<div class="glass-card p-3 step-card" data-i="' + i + '">' +
+        '<div class="d-flex align-items-center gap-2 mb-2">' +
+        '<span class="idx">' + (i + 1) + "</span>" +
+        '<input class="form-control form-control-sm step-name" style="max-width:220px;" value="' + escapeHtml(step.name || "Step " + (i + 1)) + '" aria-label="Step name">' +
+        '<span class="chip">' + step.type + "</span>" +
+        '<span class="text-muted mono" style="font-size:.72rem;">' + step.id + "</span>" +
+        '<span class="ms-auto d-flex gap-1">' +
+        '<button type="button" class="btn btn-ghost btn-sm mv-up" aria-label="Move up">↑</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm mv-dn" aria-label="Move down">↓</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm text-danger del-step" aria-label="Delete step">✕</button>' +
+        "</span></div>" +
+        '<div class="text-muted mb-2" style="font-size:.76rem;">' + (TYPE_HINTS[step.type] || "") + "</div>" +
+        stepConfigFields(step, i) +
+        "</div>";
+      $list.append(html);
+    });
+  }
+
+  function syncFromDom() {
+    $(".step-card").each(function () {
+      var i = +$(this).data("i");
+      var step = definition.steps[i];
+      step.name = $(this).find(".step-name").val();
+      $(this).find(".cfg").each(function () {
+        var value = $(this).val();
+        if (value === "" && ($(this).data("k") === "then_goto" || $(this).data("k") === "else_goto")) value = null;
+        step.config[$(this).data("k")] = value;
+      });
+      $(this).find(".cfg-num").each(function () { step.config[$(this).data("k")] = parseFloat($(this).val() || 0); });
+      $(this).find(".cfg-json").each(function () {
+        try { step.config[$(this).data("k")] = JSON.parse($(this).val() || "{}"); }
+        catch (e) { step.config[$(this).data("k")] = {"__invalid_json__": $(this).val()}; }
+      });
+    });
+    definition.variables = collectVars();
+  }
+
+  $(document).on("click", ".add-step", function () {
+    syncFromDom();
+    definition.steps.push({id: "s" + (definition.steps.length + 1 + Math.floor(Math.random() * 900)), type: $(this).data("type"), name: "", config: {}});
+    renderSteps();
+  });
+  $(document).on("click", ".del-step", function () {
+    syncFromDom();
+    definition.steps.splice(+$(this).closest(".step-card").data("i"), 1);
+    renderSteps();
+  });
+  $(document).on("click", ".mv-up, .mv-dn", function () {
+    syncFromDom();
+    var i = +$(this).closest(".step-card").data("i");
+    var j = $(this).hasClass("mv-up") ? i - 1 : i + 1;
+    if (j < 0 || j >= definition.steps.length) return;
+    var tmp = definition.steps[i]; definition.steps[i] = definition.steps[j]; definition.steps[j] = tmp;
+    renderSteps();
+  });
+
+  $("#workflowForm").on("submit", function () {
+    syncFromDom();
+    $("#definitionJson").val(JSON.stringify(definition));
+  });
+
+  $("#validateBtn").on("click", function () {
+    syncFromDom();
+    $.ajax({
+      url: window.MAO_VALIDATE_URL,
+      method: "POST",
+      contentType: "application/json",
+      data: JSON.stringify(definition),
+    }).done(function (res) {
+      var $box = $("#validationBox");
+      if (res.ok) {
+        $box.removeClass("alert-danger").addClass("alert-success").text("✓ Definition is valid.").show();
+      } else {
+        $box.removeClass("alert-success").addClass("alert-danger")
+          .html("<strong>Problems:</strong><br>" + res.problems.map(escapeHtml).join("<br>")).show();
+      }
+    });
+  });
+
+  function escapeHtml(s) {
+    return String(s === undefined || s === null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  renderVars();
+  renderSteps();
+})(jQuery);
+{% endverbatim %}
+</script>
+{% endblock %}

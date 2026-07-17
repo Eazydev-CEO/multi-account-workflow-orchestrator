@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Invitation expired{% endblock %}
+{% block page_title %}Invitation{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="glass-card">
+      <div class="card-body">
+        {% include "partials/empty.html" with glyph="⌛" title="Invitation expired or already used" hint="Ask an Admin or Owner to send a fresh invitation." %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
