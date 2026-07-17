@@ -1,5 +1,12 @@
 # Multi-Account Workflow Orchestrator
 
+[![CI](https://github.com/Eazydev-CEO/multi-account-workflow-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/Eazydev-CEO/multi-account-workflow-orchestrator/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.2-0C4B33?logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-3.16-a30000)
+![Celery](https://img.shields.io/badge/Celery-5.5-37814A?logo=celery&logoColor=white)
+![License](https://img.shields.io/badge/license-Source--Available-orange)
+
 A production-minded control platform for running approved workflows across many
 business accounts at once. Organizations connect the accounts they own through
 official provider APIs, compose workflows from typed steps (API call, transform,
