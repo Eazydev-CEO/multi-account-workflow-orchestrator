@@ -116,6 +116,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          # Pinned so the scanner cannot drift away from the version this
+          # repository's .gitleaks.toml is verified against.
+          GITLEAKS_VERSION: "8.24.3"
 
   docker:
     name: Docker build and boot

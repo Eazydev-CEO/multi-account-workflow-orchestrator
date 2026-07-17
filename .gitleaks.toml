@@ -1,60 +1,57 @@
 # gitleaks configuration
 #
-# The default rules are kept in full. The allowlist below exempts a small,
-# explicitly enumerated set of values that are public BY DESIGN — example keys,
-# test fixtures, and documentation samples. Each entry names what it is and why
-# it is safe. Nothing here is, or has ever been, a real credential.
+# The default rule set is kept in full. The single global allowlist below
+# exempts an explicitly enumerated set of literal values that are public BY
+# DESIGN — example keys, test fixtures, and documentation samples. Nothing here
+# is, or has ever been, a real credential.
 #
 # Rule of thumb for changing this file: if a value could ever protect real data,
 # it does not belong in an allowlist — rotate it instead.
+#
+# Why one `[allowlist]` table (and not `[[allowlists]]`): the plural,
+# array-of-tables form is only understood by newer gitleaks releases. Older
+# versions parse the file, silently ignore the unknown key, and report every
+# allowlisted value as a leak. The singular form is understood by every 8.x
+# release, so this config behaves identically in CI and on a developer machine.
+# Matching is done on literal values rather than paths so that moving a file
+# cannot silently widen the exemption.
 
 title = "Multi-Account Workflow Orchestrator"
 
 [extend]
 useDefault = true
 
-[[allowlists]]
+[allowlist]
 description = """
-The published example Fernet key. It base64-decodes to the ASCII string
-'example-key-do-not-use-in-prod!!' and exists so a fresh clone can run the demo
-stack immediately. config.settings.prod raises ImproperlyConfigured if it is
-ever supplied, and CI asserts that refusal — which is why the value also appears
-in the workflow file.
+Public-by-design values:
+
+1. ZXhhbXBsZS1rZXktZG8tbm90LXVzZS1pbi1wcm9kISE=
+   The example Fernet key. Base64-decodes to the ASCII string
+   'example-key-do-not-use-in-prod!!'. It exists so a fresh clone can run the
+   demo stack with one command. config.settings.prod raises ImproperlyConfigured
+   if it is ever supplied, and the CI lint job asserts that refusal — which is
+   why the value also appears in .github/workflows/ci.yml.
+
+2. MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= / 0123456789abcdef...
+   Test-only encryption key in config/settings/test.py, used by the pytest suite
+   against throwaway databases.
+
+3. tok-123456789, demo-token-NNN, example-webhook-signing-secret
+   Fixture and seed credentials for the built-in Demo Provider, which performs
+   no network I/O and accepts any token.
+
+4. inventory-2026-07-17, mao_<prefix>_<secret>
+   Documentation samples in API.md: an idempotency key and the shape of an API
+   key. Neither is a credential.
 """
 regexTarget = "match"
-regexes = ['''ZXhhbXBsZS1rZXktZG8tbm90LXVzZS1pbi1wcm9kISE=''']
-
-[[allowlists]]
-description = """
-Test-only encryption key in config/settings/test.py. It decodes to
-'0123456789abcdef0123456789abcdef' and is used solely by the pytest suite
-against throwaway databases.
-"""
-paths = ['''config/settings/test\.py''']
-regexes = ['''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''', '''0123456789abcdef0123456789abcdef''']
-
-[[allowlists]]
-description = """
-Fixture and demo credentials for the built-in Demo Provider, which performs no
-network I/O. These are placeholder strings for a provider that accepts anything.
-"""
-paths = [
-  '''tests/.*\.py''',
-  '''apps/core/management/commands/seed_demo\.py''',
-]
 regexes = [
+  '''ZXhhbXBsZS1rZXktZG8tbm90LXVzZS1pbi1wcm9kISE=''',
+  '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''',
+  '''0123456789abcdef0123456789abcdef''',
   '''tok-123456789''',
   '''demo-token-\d+''',
   '''example-webhook-signing-secret''',
-]
-
-[[allowlists]]
-description = """
-Documentation examples: idempotency keys and API-key shapes shown in API.md are
-illustrative strings, not credentials.
-"""
-paths = ['''.*\.md''']
-regexes = [
   '''inventory-2026-07-17''',
   '''mao_<prefix>_<secret>''',
 ]
