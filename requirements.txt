@@ -7,6 +7,6 @@ celery>=5.5,<5.6
 httpx>=0.28,<1.0
 cryptography>=44.0
 croniter>=6.0,<7.0
-python-dotenv>=1.0
+python-dotenv>=1.2.2
 whitenoise>=6.8
 gunicorn>=23.0; sys_platform != "win32"
